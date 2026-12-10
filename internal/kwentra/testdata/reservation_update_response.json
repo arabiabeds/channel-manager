@@ -1,0 +1,12 @@
+{
+    "id": 15646,
+    "confirmation_number": "NOOR-i-000015646",
+    "arrival_date": "2026-12-02",
+    "departure_date": "2026-12-05",
+    "channel": 7,
+    "voucher_no": "OTA-123456",
+    "updated_on": "2026-11-23T12:05:41.118820+04:00",
+    "room_nights": [
+        { "date": "2026-12-02", "room_type": 4, "rate_amount": 135.0, "number_of_adults": 2, "number_of_children": 1 }
+    ]
+}

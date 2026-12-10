@@ -1,0 +1,6 @@
+{
+    "count": 42,
+    "next": "https://manage.kwentra.com/api/reservation/roomtype/?page=2&tenant_id=1478",
+    "previous": null,
+    "results": { "room_types": [ { "id": 3 } ] }
+}
