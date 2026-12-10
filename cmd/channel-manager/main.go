@@ -19,6 +19,7 @@ import (
 
 	"github.com/arabiabeds/channel-manager/internal/config"
 	"github.com/arabiabeds/channel-manager/internal/httpin"
+	"github.com/arabiabeds/channel-manager/internal/reader"
 	"github.com/arabiabeds/channel-manager/internal/secrets"
 	"github.com/arabiabeds/channel-manager/internal/store"
 )
@@ -69,6 +70,8 @@ func serve() error {
 		return err
 	}
 	defer st.Close()
+
+	go reader.New(st, log).Run(ctx)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
