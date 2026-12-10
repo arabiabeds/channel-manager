@@ -12,6 +12,7 @@ This repository currently holds the service skeleton: config, database pool, mig
 
 - `serve` (default): run the HTTP server (`GET /healthz`, `GET /readyz`).
 - `migrate`: apply migrations; needs only `DATABASE_URL`.
+- `set-credentials <hotel-id>`: read a hotel's source credentials (a JSON object) from stdin and store them encrypted; needs `DATABASE_URL` and `SECRETS_KEY`.
 - `healthcheck`: GET `/healthz` on loopback and exit 0 on 200, else 1; needs only `HTTP_ADDR`.
 
 ## Environment
@@ -33,6 +34,40 @@ This repository currently holds the service skeleton: config, database pool, mig
 ## Migrations
 
 Embedded goose SQL in `migrations/`. Tables live in the `channel_manager` schema, which is created on demand; the goose version table is `channel_manager.goose_db_version`. Migrations take no lock, so run them from one place only: a single replica with `MIGRATE_ON_START=true`, or the `migrate` subcommand.
+
+## Onboarding a hotel
+
+There is no UI; a hotel is added with SQL and one command. All tables are in the `channel_manager` schema.
+
+1. Insert the hotel. It starts disabled.
+
+        INSERT INTO channel_manager.hotels (name, source, source_hotel_ref, target_hotel_code, source_settings)
+        VALUES ('Example Hotel', 'kwentra', '1478', 'JP000001', '{}')
+        RETURNING id;
+
+   `source_hotel_ref` is the hotel's id in the source system (Kwentra: `tenant_id`). `target_hotel_code` is its hotel code in Juniper. `source_settings` holds non-secret values the source adapter needs.
+
+2. Map every room type sold in Juniper to the source's room type. Two Juniper codes may point at the same source room.
+
+        INSERT INTO channel_manager.room_maps (hotel_id, target_room_code, source_room_ref)
+        VALUES (1, '119458', '5012');
+
+3. Map every board sold in Juniper to the source rate plan bookings are entered under.
+
+        INSERT INTO channel_manager.rate_maps (hotel_id, target_board_code, source_rate_ref)
+        VALUES (1, 'SA', '77');
+
+4. Store the credentials. They are sealed with `SECRETS_KEY` and bound to the hotel's id, so the column cannot be filled by hand or copied from another row.
+
+        channel-manager set-credentials 1 < credentials.json
+
+   Delete the file afterwards.
+
+5. Enable the hotel. The database refuses this while credentials are missing.
+
+        UPDATE channel_manager.hotels SET enabled = true WHERE id = 1;
+
+Deleting a hotel removes its maps.
 
 ## Deploy
 

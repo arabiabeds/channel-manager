@@ -33,8 +33,15 @@ type result struct {
 // run executes the binary with only the given environment (plus PATH/HOME).
 func run(t *testing.T, bin string, env []string, args ...string) result {
 	t.Helper()
+	return runStdin(t, bin, env, "", args...)
+}
+
+// runStdin is run with the given text on stdin.
+func runStdin(t *testing.T, bin string, env []string, stdin string, args ...string) result {
+	t.Helper()
 	cmd := exec.Command(bin, args...)
 	cmd.Env = append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir()}, env...)
+	cmd.Stdin = strings.NewReader(stdin)
 	var buf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &buf, &buf
 	if err := cmd.Start(); err != nil {
@@ -108,8 +115,19 @@ func TestBinary(t *testing.T) {
 	})
 
 	t.Run("unknown subcommand", func(t *testing.T) {
-		if r := run(t, bin, nil, "frobnicate"); r.code == 0 {
+		r := run(t, bin, nil, "frobnicate")
+		if r.code == 0 {
 			t.Fatalf("exit 0 for unknown subcommand; output:\n%s", r.output)
+		}
+		if !strings.Contains(r.output, "set-credentials") {
+			t.Errorf("unknown-command output does not mention set-credentials:\n%s", r.output)
+		}
+	})
+
+	t.Run("set-credentials without environment", func(t *testing.T) {
+		r := runStdin(t, bin, nil, `{"password":"x"}`, "set-credentials", "1")
+		if r.code == 0 {
+			t.Fatalf("exit 0 without DATABASE_URL and SECRETS_KEY; output:\n%s", r.output)
 		}
 	})
 
