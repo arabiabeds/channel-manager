@@ -2,19 +2,24 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/arabiabeds/channel-manager/internal/config"
 	"github.com/arabiabeds/channel-manager/internal/httpin"
+	"github.com/arabiabeds/channel-manager/internal/secrets"
 	"github.com/arabiabeds/channel-manager/internal/store"
 )
 
@@ -34,8 +39,10 @@ func main() {
 		err = migrate()
 	case "healthcheck":
 		err = healthcheck()
+	case "set-credentials":
+		err = runSetCredentials()
 	default:
-		err = fmt.Errorf("unknown command %q (want serve, migrate or healthcheck)", cmd)
+		err = fmt.Errorf("unknown command %q (want serve, migrate, healthcheck or set-credentials)", cmd)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "channel-manager:", err)
@@ -102,6 +109,69 @@ func migrate() error {
 	}
 	fmt.Println("migrations applied")
 	return nil
+}
+
+type sealer interface {
+	Seal(plaintext, aad []byte) ([]byte, error)
+}
+
+type credentialStore interface {
+	SetHotelCredentials(ctx context.Context, hotelID int64, sealed []byte) error
+}
+
+// runSetCredentials wires setCredentials to the real config, box and store.
+func runSetCredentials() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	box, err := secrets.New(cfg.SecretsKey)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	st, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	if err := setCredentials(ctx, os.Args[2:], os.Stdin, box, st); err != nil {
+		return err
+	}
+	fmt.Println("credentials stored for hotel", os.Args[2])
+	return nil
+}
+
+// setCredentials seals the JSON object read from stdin and stores it for the
+// hotel named in args. It never echoes the credentials.
+func setCredentials(ctx context.Context, args []string, stdin io.Reader, box sealer, st credentialStore) error {
+	const usage = "usage: channel-manager set-credentials <hotel-id>"
+	if len(args) != 1 {
+		return errors.New(usage)
+	}
+	id, err := strconv.ParseInt(args[0], 10, 64)
+	if err != nil || id <= 0 {
+		return errors.New(usage)
+	}
+	const maxSize = 64 << 10
+	raw, err := io.ReadAll(io.LimitReader(stdin, maxSize+1))
+	if err != nil {
+		return fmt.Errorf("read stdin: %w", err)
+	}
+	if len(raw) > maxSize {
+		return fmt.Errorf("credentials on stdin exceed %d bytes", maxSize)
+	}
+	raw = bytes.TrimSpace(raw)
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil || len(obj) == 0 {
+		return errors.New("credentials on stdin must be a non-empty JSON object")
+	}
+	sealed, err := box.Seal(raw, store.CredentialsAAD(id))
+	if err != nil {
+		return err
+	}
+	return st.SetHotelCredentials(ctx, id, sealed)
 }
 
 // healthcheck probes /healthz on loopback; distroless has no curl.
