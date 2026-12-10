@@ -19,7 +19,9 @@ import (
 
 	"github.com/arabiabeds/channel-manager/internal/config"
 	"github.com/arabiabeds/channel-manager/internal/httpin"
+	"github.com/arabiabeds/channel-manager/internal/kwentra/adapter"
 	"github.com/arabiabeds/channel-manager/internal/reader"
+	"github.com/arabiabeds/channel-manager/internal/relay"
 	"github.com/arabiabeds/channel-manager/internal/secrets"
 	"github.com/arabiabeds/channel-manager/internal/store"
 )
@@ -71,7 +73,12 @@ func serve() error {
 	}
 	defer st.Close()
 
+	box, err := secrets.New(cfg.SecretsKey)
+	if err != nil {
+		return err
+	}
 	go reader.New(st, log).Run(ctx)
+	go relay.New(st, box, map[string]relay.Source{"kwentra": adapter.New(cfg.KwentraBaseURL, st, box, nil)}, log).Run(ctx)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
