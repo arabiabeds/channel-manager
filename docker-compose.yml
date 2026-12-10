@@ -1,0 +1,30 @@
+# channel-manager - Dokploy Compose application.
+#
+# Internal only: the service joins udp-network and nothing else. There are no
+# Traefik labels and no dokploy-network, so it is NOT reachable from the
+# internet; Push Hub calls it over the Docker network at http://channel-manager:8080.
+# Dokploy writes its Environment tab into `.env` next to this file (see .env.example).
+services:
+  channel-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${VERSION:-dev}
+    image: channel-manager:latest
+    restart: unless-stopped
+    env_file: .env
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "/channel-manager", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - udp-network
+
+networks:
+  udp-network:
+    external: true
