@@ -69,6 +69,10 @@ There is no UI; a hotel is added with SQL and one command. All tables are in the
 
 Deleting a hotel removes its maps.
 
+## Booking reader
+
+The service polls `raw.jpr_bookings` (read-only; written by data-sync) every 30 s, from a cursor that starts at the first run. It matches hotels by Juniper JPCode (`hotels.target_hotel_code`) and records each room of their bookings in `channel_manager.reservations`. Only the desired state is stored; nothing is sent to the source yet. The database user needs `SELECT` on `raw.jpr_bookings`.
+
 ## Deploy
 
 Dokploy Compose app (`docker-compose.yml`) on the external `udp-network` only: no public routing. Push Hub reaches it at `http://channel-manager:8080`.
