@@ -1,0 +1,28 @@
+{
+    "arrival_date": "2026-12-01",
+    "departure_date": "2026-12-03",
+    "check_in_time": "14:00",
+    "check_out_time": "12:00",
+    "channel": 7,
+    "voucher_no": "OTA-123457",
+    "country": "AE",
+    "purpose_of_stay": "1",
+    "name": 8812,
+    "other_names": [],
+    "remarks": "",
+    "updated_on": null,
+    "room_nights": [
+        {
+            "from_date": "2026-12-01",
+            "to_date": "2026-12-02",
+            "room_type": 3,
+            "rate": 25,
+            "number_of_adults": 2,
+            "number_of_children": 0,
+            "children": [],
+            "manual_rate": true,
+            "rate_amount": 135.50,
+            "currency": 2
+        }
+    ]
+}

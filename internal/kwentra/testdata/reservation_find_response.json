@@ -1,0 +1,16 @@
+{
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": {
+        "reservations": [
+            {
+                "id": 15646,
+                "confirmation_number": "NOOR-i-000015646",
+                "state": { "name": "Expected" },
+                "voucher_no": "OTA-123456",
+                "updated_on": "2026-11-23T11:42:07.512339+04:00"
+            }
+        ]
+    }
+}

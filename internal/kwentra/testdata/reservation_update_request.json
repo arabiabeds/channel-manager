@@ -1,0 +1,25 @@
+{
+    "arrival_date": "2026-12-02",
+    "departure_date": "2026-12-05",
+    "check_in_time": "14:00",
+    "check_out_time": "12:00",
+    "channel": 7,
+    "voucher_no": "OTA-123456",
+    "country": "AE",
+    "purpose_of_stay": "1",
+    "name": 8812,
+    "other_names": [8813],
+    "remarks": "Late arrival, around 23:00. Twin beds if possible.",
+    "updated_on": "2026-11-23T11:42:07.512339+04:00",
+    "room_nights": [
+        {
+            "from_date": "2026-12-02",
+            "to_date": "2026-12-04",
+            "room_type": 4,
+            "rate": 25,
+            "number_of_adults": 2,
+            "number_of_children": 1,
+            "children": [ { "age": 7, "child_rate": "child" } ]
+        }
+    ]
+}

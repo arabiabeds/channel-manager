@@ -1,0 +1,12 @@
+{
+    "count": 3,
+    "next": null,
+    "previous": null,
+    "results": {
+      "channel_profiles": [
+            { "id": 1, "name": "Walk-in" },
+            { "id": 2, "name": "Hotel website" },
+            { "id": 7, "name": "Your OTA" }
+        ]
+    }
+}
