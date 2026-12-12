@@ -24,6 +24,10 @@ This repository currently holds the service skeleton: config, database pool, mig
 | `HTTP_ADDR` | no | `:8080` | Listen address. |
 | `MIGRATE_ON_START` | no | `false` | Run migrations before serving. |
 | `KWENTRA_BASE_URL` | no | `https://manage.kwentra.com` | Kwentra API host. |
+| `STOP_SALE_WRITES` | no | `false` | Send stop sales to Juniper. When `true` the three variables below are required. |
+| `JUNIPER_DM_URL` | with `STOP_SALE_WRITES` | | Juniper JPDM endpoint URL. |
+| `JUNIPER_EMAIL` | with `STOP_SALE_WRITES` | | Juniper login email. |
+| `JUNIPER_PASSWORD` | with `STOP_SALE_WRITES` | | Juniper login password. |
 
 ## Run locally
 
@@ -50,6 +54,12 @@ There is no UI; a hotel is added with SQL and one command. All tables are in the
 
         {"channel_id": 7, "country": "SA", "check_in_time": "14:00", "check_out_time": "12:00",
          "manual_rate": false, "currency": "SAR", "currency_id": 3}
+
+   `target_settings` holds non-secret values for the Juniper side:
+
+        UPDATE channel_manager.hotels SET target_settings = '{"hotel_id": 2261, "contract_type": "Allotment"}' WHERE id = 1;
+
+   `hotel_id` is the hotel's numeric Juniper code (required for stop sale); `contract_type` is optional and defaults to `Allotment`.
 
    `channel_id` (the Kwentra channel ArabiaBeds sells through) and `country` (the hotel's ISO alpha-2 country, used when a booking has no usable guest country) are required. The check-in/out times default to `14:00`/`12:00`. With `"manual_rate": true` the booking's net cost is sent as the nightly rate, and `currency` (the contract's ISO code, which must equal the booking's cost currency) and `currency_id` (the hotel's Kwentra currency id) are required too.
 
@@ -88,6 +98,28 @@ Every 15 s the relay sends rooms whose desired state differs from what was appli
     UPDATE channel_manager.reservations SET blocked_desired_at = NULL, blocked_reason = NULL WHERE ...;
 
 An authentication or permission failure disables the hotel (`enabled = false`) so the account is not locked out; fix the cause, then set `enabled = true` again.
+
+## Stop sale
+
+When the source refuses a booking for overbooking, the nights it names (or every night of the stay when it names none) are closed for every Juniper room code mapped to that source room. They are recorded in `channel_manager.stop_sale_days` and sent to Juniper only when `STOP_SALE_WRITES=true`; otherwise they are recorded but not sent. A failed write is retried with a growing delay (up to 1 h) and raises a `stop_sale_failed` incident. Nothing reopens automatically yet. To reopen:
+
+    UPDATE channel_manager.stop_sale_days SET closed = false, reason = 'manual', next_attempt_at = now() WHERE ...;
+
+## Incidents
+
+Things a person must look at are rows in `channel_manager.incidents`, one open row per subject; a repeat raises `count` and `last_at`.
+
+    SELECT kind, priority, hotel_id, booking_code, seq, detail, count, first_at, last_at
+    FROM channel_manager.incidents WHERE resolved_at IS NULL ORDER BY priority, last_at;
+
+Kinds:
+
+- `relay_blocked`: a room cannot be sent to the source (high for an active booking). Resolved when the room is applied.
+- `hotel_disabled`: the hotel was disabled after an authentication or settings fault. Resolve it by hand after fixing the cause and enabling the hotel.
+- `booking_unreadable`: a booking archive payload of a known hotel cannot be parsed. Resolve by hand.
+- `stop_sale_failed`: a stop sale write failed or the hotel's `target_settings`/room codes are invalid. Resolved when a write for the hotel succeeds.
+
+Resolve by hand with `UPDATE channel_manager.incidents SET resolved_at = now() WHERE id = ...;`
 
 ## Deploy
 

@@ -12,7 +12,8 @@ import (
 	"github.com/arabiabeds/channel-manager/internal/secrets"
 )
 
-var vars = []string{"DATABASE_URL", "SECRETS_KEY", "HTTP_ADDR", "MIGRATE_ON_START"}
+var vars = []string{"DATABASE_URL", "SECRETS_KEY", "HTTP_ADDR", "MIGRATE_ON_START", "KWENTRA_BASE_URL",
+	"STOP_SALE_WRITES", "JUNIPER_DM_URL", "JUNIPER_EMAIL", "JUNIPER_PASSWORD"}
 
 // setEnv sets every config var: a value from env, or unset if absent.
 func setEnv(t *testing.T, env map[string]string) {

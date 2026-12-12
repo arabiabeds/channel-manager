@@ -17,6 +17,11 @@ type Config struct {
 	HTTPAddr       string `envconfig:"HTTP_ADDR" default:":8080"`
 	MigrateOnStart bool   `envconfig:"MIGRATE_ON_START" default:"false"`
 	KwentraBaseURL string `envconfig:"KWENTRA_BASE_URL" `
+
+	StopSaleWrites bool   `envconfig:"STOP_SALE_WRITES" default:"false"`
+	JuniperDMURL   string `envconfig:"JUNIPER_DM_URL"`
+	JuniperEmail   string `envconfig:"JUNIPER_EMAIL"`
+	JuniperPass    string `envconfig:"JUNIPER_PASSWORD"`
 }
 
 // Load reads the environment and validates SECRETS_KEY. Errors never contain
@@ -31,6 +36,13 @@ func Load() (Config, error) {
 	}
 	if _, err := secrets.New(c.SecretsKey); err != nil {
 		return Config{}, fmt.Errorf("config: SECRETS_KEY: %w", err)
+	}
+	if c.StopSaleWrites {
+		for _, v := range []struct{ name, val string }{{"JUNIPER_DM_URL", c.JuniperDMURL}, {"JUNIPER_EMAIL", c.JuniperEmail}, {"JUNIPER_PASSWORD", c.JuniperPass}} {
+			if v.val == "" {
+				return Config{}, fmt.Errorf("config: %s is required when STOP_SALE_WRITES is true", v.name)
+			}
+		}
 	}
 	return c, nil
 }

@@ -19,10 +19,12 @@ import (
 
 	"github.com/arabiabeds/channel-manager/internal/config"
 	"github.com/arabiabeds/channel-manager/internal/httpin"
+	"github.com/arabiabeds/channel-manager/internal/juniper"
 	"github.com/arabiabeds/channel-manager/internal/kwentra/adapter"
 	"github.com/arabiabeds/channel-manager/internal/reader"
 	"github.com/arabiabeds/channel-manager/internal/relay"
 	"github.com/arabiabeds/channel-manager/internal/secrets"
+	"github.com/arabiabeds/channel-manager/internal/stopsale"
 	"github.com/arabiabeds/channel-manager/internal/store"
 )
 
@@ -79,6 +81,12 @@ func serve() error {
 	}
 	go reader.New(st, log).Run(ctx)
 	go relay.New(st, box, map[string]relay.Source{"kwentra": adapter.New(cfg.KwentraBaseURL, st, box, nil)}, log).Run(ctx)
+
+	if cfg.StopSaleWrites {
+		go stopsale.New(st, juniper.NewStopSale(cfg.JuniperDMURL, cfg.JuniperEmail, cfg.JuniperPass, nil), log).Run(ctx)
+	} else {
+		log.Info("stop sale writes are off; closures are recorded but not sent")
+	}
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,

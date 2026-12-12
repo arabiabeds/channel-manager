@@ -35,7 +35,10 @@ type readCall struct {
 }
 
 type fakeStore struct {
-	mu sync.Mutex
+	incidents    int
+	incidentList []store.Incident
+	errIncident  error
+	mu           sync.Mutex
 
 	hotels map[string]int64
 	rows   []store.ArchiveRow // kept sorted by (FetchedAt, BookingCode)
@@ -153,6 +156,14 @@ func (f *fakeStore) SyncBooking(_ context.Context, code string, rooms []store.Ro
 	}
 	f.syncs = append(f.syncs, syncCall{code, append([]store.RoomUpsert(nil), rooms...)})
 	return nil
+}
+
+func (f *fakeStore) OpenIncident(_ context.Context, in store.Incident) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.incidents++
+	f.incidentList = append(f.incidentList, in)
+	return f.errIncident
 }
 
 func discard() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
