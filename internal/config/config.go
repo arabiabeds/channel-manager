@@ -2,6 +2,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/kelseyhightower/envconfig"
@@ -17,6 +18,8 @@ type Config struct {
 	HTTPAddr       string `envconfig:"HTTP_ADDR" default:":8080"`
 	MigrateOnStart bool   `envconfig:"MIGRATE_ON_START" default:"false"`
 	KwentraBaseURL string `envconfig:"KWENTRA_BASE_URL" `
+
+	HubToken string `envconfig:"HUB_TOKEN"`
 
 	StopSaleWrites bool   `envconfig:"STOP_SALE_WRITES" default:"false"`
 	JuniperDMURL   string `envconfig:"JUNIPER_DM_URL"`
@@ -36,6 +39,9 @@ func Load() (Config, error) {
 	}
 	if _, err := secrets.New(c.SecretsKey); err != nil {
 		return Config{}, fmt.Errorf("config: SECRETS_KEY: %w", err)
+	}
+	if c.HubToken != "" && len(c.HubToken) < 16 {
+		return Config{}, errors.New("config: HUB_TOKEN must be at least 16 characters")
 	}
 	if c.StopSaleWrites {
 		for _, v := range []struct{ name, val string }{{"JUNIPER_DM_URL", c.JuniperDMURL}, {"JUNIPER_EMAIL", c.JuniperEmail}, {"JUNIPER_PASSWORD", c.JuniperPass}} {

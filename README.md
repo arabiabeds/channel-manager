@@ -24,6 +24,7 @@ This repository currently holds the service skeleton: config, database pool, mig
 | `HTTP_ADDR` | no | `:8080` | Listen address. |
 | `MIGRATE_ON_START` | no | `false` | Run migrations before serving. |
 | `KWENTRA_BASE_URL` | no | `https://manage.kwentra.com` | Kwentra API host. |
+| `HUB_TOKEN` | no | | Bearer token Push Hub sends to `/hub/events` (at least 16 characters). Unset = the route and the applier are off. |
 | `STOP_SALE_WRITES` | no | `false` | Send stop sales to Juniper. When `true` the three variables below are required. |
 | `JUNIPER_DM_URL` | with `STOP_SALE_WRITES` | | Juniper JPDM endpoint URL. |
 | `JUNIPER_EMAIL` | with `STOP_SALE_WRITES` | | Juniper login email. |
@@ -99,9 +100,17 @@ Every 15 s the relay sends rooms whose desired state differs from what was appli
 
 An authentication or permission failure disables the hotel (`enabled = false`) so the account is not locked out; fix the cause, then set `enabled = true` again.
 
+## Push Hub events
+
+`POST /hub/events` receives the source's webhooks from Push Hub. It exists only when `HUB_TOKEN` is set. Required headers: `Authorization: Bearer <HUB_TOKEN>`, `X-Hub-Source` (adapter code, `kwentra`) and `X-Hub-Event-Id`. Configure the hub target with URL `http://channel-manager:8080/hub/events`, extra header `Authorization: Bearer <HUB_TOKEN>` and source code `kwentra`.
+
+Status codes: 200 stored (new or duplicate), 400 unknown source or unreadable event, 401 bad token, 413 body over 6 MiB, 500 store failure (the hub retries it).
+
+Events are stored in `channel_manager.inbound_events`, deduplicated on (source, the source's event id, body hash), and applied every 5 s, oldest first. Events of unknown hotels are skipped; events that cannot be read raise an `event_unreadable` incident and are skipped. Per night the last write wins on the source's event time; an older event changes nothing. Availability is kept in `ari_avail` and rates in `ari_rates` (rates are not sent anywhere yet). Availability 0 closes the night for every mapped Juniper room code; availability above 0 reopens only nights this service closed, and only when the value is newer than the closure.
+
 ## Stop sale
 
-When the source refuses a booking for overbooking, the nights it names (or every night of the stay when it names none) are closed for every Juniper room code mapped to that source room. They are recorded in `channel_manager.stop_sale_days` and sent to Juniper only when `STOP_SALE_WRITES=true`; otherwise they are recorded but not sent. A failed write is retried with a growing delay (up to 1 h) and raises a `stop_sale_failed` incident. Nothing reopens automatically yet. To reopen:
+When the source refuses a booking for overbooking, the nights it names (or every night of the stay when it names none) are closed for every Juniper room code mapped to that source room. They are recorded in `channel_manager.stop_sale_days` and sent to Juniper only when `STOP_SALE_WRITES=true`; otherwise they are recorded but not sent. A failed write is retried with a growing delay (up to 1 h) and raises a `stop_sale_failed` incident. Availability events from the source also drive it (see Push Hub events): availability 0 closes the night, and availability above 0 reopens only nights this service closed. To reopen by hand:
 
     UPDATE channel_manager.stop_sale_days SET closed = false, reason = 'manual', next_attempt_at = now() WHERE ...;
 

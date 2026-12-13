@@ -12,8 +12,9 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// New returns the HTTP handler: GET /healthz and GET /readyz.
-func New(p Pinger) http.Handler {
+// New returns the HTTP handler: GET /healthz and GET /readyz, and, when hub
+// is not nil, POST /hub/events.
+func New(p Pinger, hub http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok"))
@@ -27,5 +28,8 @@ func New(p Pinger) http.Handler {
 		}
 		_, _ = w.Write([]byte("ok"))
 	})
+	if hub != nil {
+		mux.Handle("POST /hub/events", hub)
+	}
 	return mux
 }

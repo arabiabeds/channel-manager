@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/arabiabeds/channel-manager/internal/config"
+	"github.com/arabiabeds/channel-manager/internal/events"
 	"github.com/arabiabeds/channel-manager/internal/httpin"
 	"github.com/arabiabeds/channel-manager/internal/juniper"
 	"github.com/arabiabeds/channel-manager/internal/kwentra/adapter"
@@ -88,9 +89,18 @@ func serve() error {
 		log.Info("stop sale writes are off; closures are recorded but not sent")
 	}
 
+	var hub http.Handler
+	if cfg.HubToken != "" {
+		sources := map[string]events.Source{"kwentra": adapter.Events{}}
+		hub = events.Handler(st, sources, cfg.HubToken, log)
+		go events.NewApplier(st, sources, log).Run(ctx)
+	} else {
+		log.Warn("HUB_TOKEN is not set; /hub/events is off")
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpin.New(st),
+		Handler:           httpin.New(st, hub),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
