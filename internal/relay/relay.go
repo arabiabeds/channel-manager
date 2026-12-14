@@ -148,6 +148,8 @@ func (r *Relay) handle(ctx context.Context, j store.RelayJob, disabled map[int64
 		if j.DesiredStatus == "active" {
 			prio = "high"
 		}
+		// The reason stays in the database: it can quote the source's answer.
+		r.log.Warn("room blocked", "hotel_id", j.HotelID, "booking_code", j.BookingCode, "seq", j.Seq, "priority", prio)
 		return r.st.OpenIncident(ctx, store.Incident{Kind: "relay_blocked", Priority: prio, HotelID: j.HotelID, BookingCode: j.BookingCode, Seq: j.Seq, Detail: reason})
 	}
 	block := func(reason string) error { return blocked(reason, j.SourceRef, j.SourceState) }

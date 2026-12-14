@@ -6,13 +6,14 @@ It receives rates and availability pushed by a source, keeps them in its own dat
 
 The first source is the Kwentra PMS (through the internal webhook forwarder, Push Hub) and the first target is the Juniper booking engine. Each source and each target is an adapter behind a shared core, so more of either can be added later.
 
-This repository currently holds the service skeleton: config, database pool, migrations, secrets helper and health endpoints.
+What runs today: Juniper bookings of connected hotels are relayed to Kwentra as reservations (create, change, cancel); Kwentra's rate and availability pushes are stored; a night with no availability, or one Kwentra refuses as overbooked, is closed in Juniper and reopened when availability returns. Rates and allotment are still entered in Juniper by hand. See `docs/first-hotel-checklist.md` before connecting a hotel.
 
 ## Subcommands
 
 - `serve` (default): run the HTTP server (`GET /healthz`, `GET /readyz`).
 - `migrate`: apply migrations; needs only `DATABASE_URL`.
 - `set-credentials <hotel-id>`: read a hotel's source credentials (a JSON object) from stdin and store them encrypted; needs `DATABASE_URL` and `SECRETS_KEY`.
+- `import-hotels <file.csv>`: load hotels and their room and board maps from one CSV (see Onboarding a hotel); needs only `DATABASE_URL`.
 - `healthcheck`: GET `/healthz` on loopback and exit 0 on 200, else 1; needs only `HTTP_ADDR`.
 
 ## Environment
@@ -43,38 +44,41 @@ Embedded goose SQL in `migrations/`. Tables live in the `channel_manager` schema
 
 ## Onboarding a hotel
 
-There is no UI; a hotel is added with SQL and one command. All tables are in the `channel_manager` schema.
+There is no UI; hotels are loaded from a CSV file and credentials are stored with one command per hotel. All tables are in the `channel_manager` schema.
 
-1. Insert the hotel. It starts disabled.
+1. Describe the hotels, rooms and boards in one CSV file and import it. It is validated as a whole first; if any line is wrong nothing is written and every problem is listed as `line N: message`. Then everything is written in one transaction.
 
-        INSERT INTO channel_manager.hotels (name, source, source_hotel_ref, target_hotel_code, source_settings)
-        VALUES ('Example Hotel', 'kwentra', '1478', 'JP000001', '{}')
+        channel-manager import-hotels hotels.csv
+
+   Example (UTF-8; an Excel-saved CSV with a BOM works; columns may be in any order, unknown columns are an error, empty lines are skipped):
+
+        kind,source,source_hotel_ref,name,target_hotel_code,source.channel_id,source.country,source.manual_rate,source.currency,source.currency_id,target.hotel_id,target.contract_type,target_code,source_ref
+        hotel,kwentra,1478,Example Hotel,JP000001,7,SA,true,SAR,3,2261,Allotment,,
+        room,kwentra,1478,,,,,,,,,,119458,5012
+        room,kwentra,1478,,,,,,,,,,119459,5012
+        board,kwentra,1478,,,,,,,,,,SA,77
+        board,kwentra,1478,,,,,,,,,,AD,78
+
+   - `kind` is `hotel`, `room` or `board` on every row; `source` and `source_hotel_ref` (the hotel's id in the source system; Kwentra: `tenant_id`) identify the hotel on every row.
+   - Hotel rows: `name` and `target_hotel_code` (its Juniper JPCode) are required. Columns named `source.<key>` and `target.<key>` become `source_settings` and `target_settings`; an empty cell leaves the key out. `true`/`false` become booleans, whole numbers become numbers, anything else is text, so codes with leading zeros (`007`) stay text.
+   - Room rows: `target_code` is the Juniper room type code, `source_ref` the source's room type id. Two Juniper codes may point at the same source room.
+   - Board rows: `target_code` is the Juniper board code (`SA`, `AD`, `MP`), `source_ref` the source's rate plan id.
+   - A cell that does not belong to the row's kind must be empty. A room or board row may refer to a hotel in the same file or one already in the database.
+   - Re-importing is safe: new hotels start disabled; existing hotels get `name`, `target_hotel_code`, `source_settings` and `target_settings` replaced by the file's values, but `enabled`, credentials and tokens are never touched. Maps are inserted or updated; the import never deletes anything.
+
+   For Kwentra, `source.channel_id` (the channel ArabiaBeds sells through) and `source.country` (the hotel's ISO alpha-2 country, used when a booking has no usable guest country) are required. `source.check_in_time` / `source.check_out_time` default to `14:00`/`12:00`. With `source.manual_rate` true the booking's net cost is sent as the nightly rate, and `source.currency` (the contract's ISO code, which must equal the booking's cost currency) and `source.currency_id` (the hotel's Kwentra currency id) are required too. On the Juniper side `target.hotel_id` (numeric Juniper code, required for stop sale) and optional `target.contract_type` (default `Allotment`).
+
+   Or by hand:
+
+        INSERT INTO channel_manager.hotels (name, source, source_hotel_ref, target_hotel_code, source_settings, target_settings)
+        VALUES ('Example Hotel', 'kwentra', '1478', 'JP000001',
+                '{"channel_id": 7, "country": "SA", "manual_rate": false}', '{"hotel_id": 2261, "contract_type": "Allotment"}')
         RETURNING id;
 
-   `source_hotel_ref` is the hotel's id in the source system (Kwentra: `tenant_id`). `target_hotel_code` is its hotel code in Juniper. `source_settings` holds non-secret values the source adapter needs. For Kwentra:
+        INSERT INTO channel_manager.room_maps (hotel_id, target_room_code, source_room_ref) VALUES (1, '119458', '5012');
+        INSERT INTO channel_manager.rate_maps (hotel_id, target_board_code, source_rate_ref) VALUES (1, 'SA', '77');
 
-        {"channel_id": 7, "country": "SA", "check_in_time": "14:00", "check_out_time": "12:00",
-         "manual_rate": false, "currency": "SAR", "currency_id": 3}
-
-   `target_settings` holds non-secret values for the Juniper side:
-
-        UPDATE channel_manager.hotels SET target_settings = '{"hotel_id": 2261, "contract_type": "Allotment"}' WHERE id = 1;
-
-   `hotel_id` is the hotel's numeric Juniper code (required for stop sale); `contract_type` is optional and defaults to `Allotment`.
-
-   `channel_id` (the Kwentra channel ArabiaBeds sells through) and `country` (the hotel's ISO alpha-2 country, used when a booking has no usable guest country) are required. The check-in/out times default to `14:00`/`12:00`. With `"manual_rate": true` the booking's net cost is sent as the nightly rate, and `currency` (the contract's ISO code, which must equal the booking's cost currency) and `currency_id` (the hotel's Kwentra currency id) are required too.
-
-2. Map every room type sold in Juniper to the source's room type. Two Juniper codes may point at the same source room.
-
-        INSERT INTO channel_manager.room_maps (hotel_id, target_room_code, source_room_ref)
-        VALUES (1, '119458', '5012');
-
-3. Map every board sold in Juniper to the source rate plan bookings are entered under.
-
-        INSERT INTO channel_manager.rate_maps (hotel_id, target_board_code, source_rate_ref)
-        VALUES (1, 'SA', '77');
-
-4. Store the credentials. They are sealed with `SECRETS_KEY` and bound to the hotel's id, so the column cannot be filled by hand or copied from another row.
+2. Store the credentials. They are sealed with `SECRETS_KEY` and bound to the hotel's id, so the column cannot be filled by hand or copied from another row.
 
         channel-manager set-credentials 1 < credentials.json
 
@@ -82,7 +86,7 @@ There is no UI; a hotel is added with SQL and one command. All tables are in the
 
    Delete the file afterwards.
 
-5. Enable the hotel. The database refuses this while credentials are missing.
+3. Enable the hotel. The database refuses this while credentials are missing.
 
         UPDATE channel_manager.hotels SET enabled = true WHERE id = 1;
 

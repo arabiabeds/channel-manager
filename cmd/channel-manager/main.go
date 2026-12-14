@@ -22,6 +22,7 @@ import (
 	"github.com/arabiabeds/channel-manager/internal/httpin"
 	"github.com/arabiabeds/channel-manager/internal/juniper"
 	"github.com/arabiabeds/channel-manager/internal/kwentra/adapter"
+	"github.com/arabiabeds/channel-manager/internal/onboard"
 	"github.com/arabiabeds/channel-manager/internal/reader"
 	"github.com/arabiabeds/channel-manager/internal/relay"
 	"github.com/arabiabeds/channel-manager/internal/secrets"
@@ -47,8 +48,10 @@ func main() {
 		err = healthcheck()
 	case "set-credentials":
 		err = runSetCredentials()
+	case "import-hotels":
+		err = runImportHotels()
 	default:
-		err = fmt.Errorf("unknown command %q (want serve, migrate, healthcheck or set-credentials)", cmd)
+		err = fmt.Errorf("unknown command %q (want serve, migrate, healthcheck, set-credentials or import-hotels)", cmd)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "channel-manager:", err)
@@ -200,6 +203,61 @@ func setCredentials(ctx context.Context, args []string, stdin io.Reader, box sea
 		return err
 	}
 	return st.SetHotelCredentials(ctx, id, sealed)
+}
+
+// hotelImporter is the part of the store importHotels needs.
+type hotelImporter interface {
+	ImportHotels(ctx context.Context, hotels []store.ImportHotel, maps []store.ImportMap) (store.ImportResult, error)
+}
+
+// runImportHotels needs only DATABASE_URL, not the rest of the configuration.
+func runImportHotels() error {
+	if len(os.Args) != 3 {
+		return errors.New(importUsage)
+	}
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		return errors.New("DATABASE_URL is required")
+	}
+	f, err := os.Open(os.Args[2])
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	st, err := store.Open(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	line, err := importHotels(ctx, os.Args[2:], f, st)
+	if err != nil {
+		return err
+	}
+	fmt.Println(line)
+	return nil
+}
+
+const importUsage = "usage: channel-manager import-hotels <file.csv>"
+
+// importHotels parses the CSV and writes it in one transaction. args is the
+// arguments after the subcommand; the file named there is already open as r.
+// It returns the summary line to print.
+func importHotels(ctx context.Context, args []string, r io.Reader, st hotelImporter) (string, error) {
+	if len(args) != 1 {
+		return "", errors.New(importUsage)
+	}
+	hotels, maps, err := onboard.Parse(r)
+	if err != nil {
+		return "", err
+	}
+	res, err := st.ImportHotels(ctx, hotels, maps)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("hotels: %d created, %d updated; rooms: %d; boards: %d",
+		res.HotelsCreated, res.HotelsUpdated, res.Rooms, res.Boards), nil
 }
 
 // healthcheck probes /healthz on loopback; distroless has no curl.
