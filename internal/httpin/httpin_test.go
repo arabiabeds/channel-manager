@@ -44,7 +44,7 @@ func TestEndpoints(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := do(t, httpin.New(tc.pinger), http.MethodGet, tc.path); got != tc.want {
+			if got := do(t, httpin.New(tc.pinger, nil), http.MethodGet, tc.path); got != tc.want {
 				t.Fatalf("GET %s = %d; want %d", tc.path, got, tc.want)
 			}
 		})
@@ -59,7 +59,7 @@ func TestReadyzBlockingPingTimesOut(t *testing.T) {
 		<-ctx.Done()
 		return ctx.Err()
 	})
-	h := httpin.New(p)
+	h := httpin.New(p, nil)
 
 	done := make(chan int, 1)
 	start := time.Now()
@@ -88,7 +88,7 @@ func TestNonGETIsNot200(t *testing.T) {
 	for _, path := range []string{"/healthz", "/readyz"} {
 		for _, m := range methods {
 			t.Run(m+" "+path, func(t *testing.T) {
-				if got := do(t, httpin.New(pingOK), m, path); got == http.StatusOK {
+				if got := do(t, httpin.New(pingOK, nil), m, path); got == http.StatusOK {
 					t.Fatalf("%s %s = 200; want non-200", m, path)
 				}
 			})
@@ -97,7 +97,7 @@ func TestNonGETIsNot200(t *testing.T) {
 }
 
 func TestUnknownPathIs404(t *testing.T) {
-	if got := do(t, httpin.New(pingOK), http.MethodGet, "/nope"); got != http.StatusNotFound {
+	if got := do(t, httpin.New(pingOK, nil), http.MethodGet, "/nope"); got != http.StatusNotFound {
 		t.Fatalf("GET /nope = %d; want 404", got)
 	}
 }

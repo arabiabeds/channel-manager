@@ -263,6 +263,10 @@ func (r *run) fail(err error) relay.Result {
 		return r.res(relay.Retry, "")
 	case kwentra.KindInvalid:
 		return r.res(relay.Blocked, "request invalid: "+e.Message)
+	case kwentra.KindOverbooking:
+		res := r.res(relay.Blocked, "kwentra "+e.Kind.String()+": "+e.Message)
+		res.CloseNights = overbookedNights(e, r.job.Desired)
+		return res
 	}
 	if errors.Is(err, kwentra.ErrAmbiguous) || errors.Is(err, kwentra.ErrUnavailable) {
 		return r.res(relay.Retry, "")
@@ -343,4 +347,28 @@ func buildReservation(job relay.Job, cfg settings) (resv kwentra.Reservation, na
 		Remarks: "ArabiaBeds " + job.BookingCode, Nights: []kwentra.NightRange{nr},
 	}
 	return resv, nationality, ""
+}
+
+// overbookedNights are the distinct dates the source names, or every night of the stay.
+func overbookedNights(e *kwentra.Error, d reader.Desired) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, o := range e.Overbooked {
+		if o.Date != "" && !seen[o.Date] {
+			seen[o.Date] = true
+			out = append(out, o.Date)
+		}
+	}
+	if len(out) > 0 {
+		return out
+	}
+	in, err1 := time.Parse("2006-01-02", d.CheckIn)
+	end, err2 := time.Parse("2006-01-02", d.CheckOut)
+	if err1 != nil || err2 != nil {
+		return nil
+	}
+	for n := in; n.Before(end); n = n.AddDate(0, 0, 1) {
+		out = append(out, n.Format("2006-01-02"))
+	}
+	return out
 }

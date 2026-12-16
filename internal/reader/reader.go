@@ -25,6 +25,7 @@ type Store interface {
 	SetBookingCursor(ctx context.Context, fetchedAt time.Time, bookingCode string) error
 	ReadArchive(ctx context.Context, afterFetchedAt time.Time, afterCode string, limit int) ([]store.ArchiveRow, error)
 	SyncBooking(ctx context.Context, bookingCode string, rooms []store.RoomUpsert) error
+	OpenIncident(ctx context.Context, in store.Incident) error
 }
 
 // Reader keeps channel_manager.reservations in step with the booking archive.
@@ -98,6 +99,9 @@ func (r *Reader) process(ctx context.Context, row store.ArchiveRow, hotels map[s
 			}
 		}
 		r.log.Log(ctx, level, "booking payload unreadable", "booking_code", row.BookingCode, "error", err)
+		if level == slog.LevelError {
+			return r.st.OpenIncident(ctx, store.Incident{Kind: "booking_unreadable", Priority: "high", BookingCode: row.BookingCode, Detail: err.Error()})
+		}
 		return nil
 	}
 	states := Rooms(b, hotels)

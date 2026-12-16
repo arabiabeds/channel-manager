@@ -33,6 +33,10 @@ type call struct {
 	SourceState []byte
 	HotelID     int64
 	Limit       int
+	Kind        string
+	Priority    string
+	RoomRef     string
+	Nights      []string
 }
 
 type fakeStore struct {
@@ -72,6 +76,18 @@ func (s *fakeStore) RelayRetry(_ context.Context, code string, seq int, delay ti
 
 func (s *fakeStore) DisableHotel(_ context.Context, id int64) error {
 	return s.rec(call{Method: "DisableHotel", HotelID: id})
+}
+
+func (s *fakeStore) OpenIncident(_ context.Context, in store.Incident) error {
+	return s.rec(call{Method: "OpenIncident", Kind: in.Kind, Priority: in.Priority, HotelID: in.HotelID, Code: in.BookingCode, Seq: in.Seq, Reason: in.Detail})
+}
+
+func (s *fakeStore) ResolveIncidents(_ context.Context, kind string, hotelID int64, code string, seq int) error {
+	return s.rec(call{Method: "ResolveIncidents", Kind: kind, HotelID: hotelID, Code: code, Seq: seq})
+}
+
+func (s *fakeStore) CloseNights(_ context.Context, hotelID int64, roomRef string, nights []string, reason string) error {
+	return s.rec(call{Method: "CloseNights", HotelID: hotelID, RoomRef: roomRef, Nights: append([]string(nil), nights...), Reason: reason})
 }
 
 func (s *fakeStore) callsOf(method string) []call {

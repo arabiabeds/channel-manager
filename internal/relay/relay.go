@@ -56,6 +56,7 @@ type Result struct {
 	Reason      string // Blocked / HotelFault: for people; never credentials
 	SourceRef   string
 	SourceState []byte
+	CloseNights []string // YYYY-MM-DD: nights the source says are full for the job's room
 }
 
 // Source applies one room to one source system.
@@ -70,6 +71,9 @@ type Store interface {
 	RelayBlocked(ctx context.Context, bookingCode string, seq int, desiredAt time.Time, reason, sourceRef string, sourceState []byte) error
 	RelayRetry(ctx context.Context, bookingCode string, seq int, delay time.Duration, sourceRef string, sourceState []byte) error
 	DisableHotel(ctx context.Context, hotelID int64) error
+	OpenIncident(ctx context.Context, in store.Incident) error
+	ResolveIncidents(ctx context.Context, kind string, hotelID int64, bookingCode string, seq int) error
+	CloseNights(ctx context.Context, hotelID int64, sourceRoomRef string, nights []string, reason string) error
 }
 
 // Opener opens sealed values (*secrets.Box).
@@ -136,9 +140,19 @@ func (r *Relay) RunOnce(ctx context.Context) error {
 }
 
 func (r *Relay) handle(ctx context.Context, j store.RelayJob, disabled map[int64]bool) error {
-	block := func(reason string) error {
-		return r.st.RelayBlocked(ctx, j.BookingCode, j.Seq, j.DesiredAt, reason, j.SourceRef, j.SourceState)
+	blocked := func(reason, sourceRef string, sourceState []byte) error {
+		if err := r.st.RelayBlocked(ctx, j.BookingCode, j.Seq, j.DesiredAt, reason, sourceRef, sourceState); err != nil {
+			return err
+		}
+		prio := "normal"
+		if j.DesiredStatus == "active" {
+			prio = "high"
+		}
+		// The reason stays in the database: it can quote the source's answer.
+		r.log.Warn("room blocked", "hotel_id", j.HotelID, "booking_code", j.BookingCode, "seq", j.Seq, "priority", prio)
+		return r.st.OpenIncident(ctx, store.Incident{Kind: "relay_blocked", Priority: prio, HotelID: j.HotelID, BookingCode: j.BookingCode, Seq: j.Seq, Detail: reason})
 	}
+	block := func(reason string) error { return blocked(reason, j.SourceRef, j.SourceState) }
 	src, ok := r.sources[j.Source]
 	if !ok {
 		return block("no adapter for source " + j.Source)
@@ -183,11 +197,23 @@ func (r *Relay) handle(ctx context.Context, j store.RelayJob, disabled map[int64
 	}
 	switch res.Outcome {
 	case Applied:
-		return r.st.RelayApplied(ctx, j.BookingCode, j.Seq, j.Desired, j.DesiredStatus, res.SourceRef, res.SourceState)
+		if err := r.st.RelayApplied(ctx, j.BookingCode, j.Seq, j.Desired, j.DesiredStatus, res.SourceRef, res.SourceState); err != nil {
+			return err
+		}
+		return r.st.ResolveIncidents(ctx, "relay_blocked", j.HotelID, j.BookingCode, j.Seq)
 	case Blocked:
-		return r.st.RelayBlocked(ctx, j.BookingCode, j.Seq, j.DesiredAt, res.Reason, res.SourceRef, res.SourceState)
+		if err := blocked(res.Reason, res.SourceRef, res.SourceState); err != nil {
+			return err
+		}
+		if len(res.CloseNights) > 0 && j.SourceRoomRef != "" {
+			return r.st.CloseNights(ctx, j.HotelID, j.SourceRoomRef, res.CloseNights, "source refused "+fmt.Sprintf("%s-%d", j.BookingCode, j.Seq))
+		}
+		return nil
 	case HotelFault:
 		if err := r.st.DisableHotel(ctx, j.HotelID); err != nil {
+			return err
+		}
+		if err := r.st.OpenIncident(ctx, store.Incident{Kind: "hotel_disabled", Priority: "high", HotelID: j.HotelID, Detail: res.Reason}); err != nil {
 			return err
 		}
 		disabled[j.HotelID] = true

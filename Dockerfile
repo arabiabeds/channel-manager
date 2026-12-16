@@ -2,10 +2,9 @@ FROM golang:1.26-alpine AS build
 WORKDIR /src
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 ARG VERSION=dev
-COPY go.mod go.sum ./
-RUN go mod download
+# Dependencies are vendored (one of them is a private module).
 COPY . .
-RUN go build -trimpath -ldflags "-s -w -X main.Version=${VERSION}" -o /out/channel-manager ./cmd/channel-manager
+RUN go build -mod=vendor -trimpath -ldflags "-s -w -X main.Version=${VERSION}" -o /out/channel-manager ./cmd/channel-manager
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/channel-manager /channel-manager
