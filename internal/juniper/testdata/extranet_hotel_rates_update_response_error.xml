@@ -1,0 +1,14 @@
+<!-- Source: Juniper Hotel Extranet API documentation, ExtranetHotelRatesUpdate > Response > ERROR response. Copied verbatim. -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <soap:Body>
+    <ExtranetHotelRatesUpdateResponse xmlns="http://www.juniper.es/webservice/2007/">
+      <ExtranetRatesUpdRS Url="http://xml.bookingengine.es" TimeStamp="2015-11-0T13:02:17.6697525+01:00" IntCode="CN/5iKyE+/YlgboN9woy3Bog2GIxjlt7BlYxwI9lR2s=">
+        <Errors>
+          <Error Code="JP_ZEROPRICE_NOT_VALID">
+            <Text>Prices must be greater than zero</Text>
+          </Error>
+        </Errors>
+      </ExtranetRatesUpdRS>
+    </ExtranetHotelRatesUpdateResponse>
+  </soap:Body>
+</soap:Envelope>

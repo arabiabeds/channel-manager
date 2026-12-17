@@ -1,0 +1,14 @@
+<!-- Source: Juniper Hotel Extranet API documentation, ExtranetReadBooking > Response > ERROR response. Copied verbatim. -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <soap:Body>
+    <ExtranetReadBookingResponse xmlns="http://www.juniper.es/webservice/2007/">
+      <ReadBookingRS Url="https://juniper-uat.bookingengine.es" TimeStamp="2019-10-25T11:24:02.658461+02:00" IntCode="Hm91MlxwyAL33i2AwuMBLmgiSy0T0pRh1Kr9q7ug3Rk=">
+        <Errors>
+          <Error Code="INVALID_USER_OR_PASSWORD">
+            <Text>Login fails - Invalid user or password</Text>
+          </Error>
+        </Errors>
+      </ReadBookingRS>
+    </ExtranetReadBookingResponse>
+  </soap:Body>
+</soap:Envelope>

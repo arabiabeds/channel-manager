@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/arabiabeds/channel-manager/internal/admin"
 	"github.com/arabiabeds/channel-manager/internal/config"
 	"github.com/arabiabeds/channel-manager/internal/events"
 	"github.com/arabiabeds/channel-manager/internal/httpin"
@@ -28,6 +30,7 @@ import (
 	"github.com/arabiabeds/channel-manager/internal/secrets"
 	"github.com/arabiabeds/channel-manager/internal/stopsale"
 	"github.com/arabiabeds/channel-manager/internal/store"
+	"github.com/arabiabeds/channel-manager/web"
 )
 
 // Version is set at build time with -ldflags "-X main.Version=...".
@@ -50,8 +53,10 @@ func main() {
 		err = runSetCredentials()
 	case "import-hotels":
 		err = runImportHotels()
+	case "juniper-hotel":
+		err = runJuniperHotel()
 	default:
-		err = fmt.Errorf("unknown command %q (want serve, migrate, healthcheck, set-credentials or import-hotels)", cmd)
+		err = fmt.Errorf("unknown command %q (want serve, migrate, healthcheck, set-credentials, import-hotels or juniper-hotel)", cmd)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "channel-manager:", err)
@@ -85,6 +90,7 @@ func serve() error {
 	}
 	go reader.New(st, log).Run(ctx)
 	go relay.New(st, box, map[string]relay.Source{"kwentra": adapter.New(cfg.KwentraBaseURL, st, box, nil)}, log).Run(ctx)
+	go relay.NewOffWatch(st, log).Run(ctx)
 
 	if cfg.StopSaleWrites {
 		go stopsale.New(st, juniper.NewStopSale(cfg.JuniperDMURL, cfg.JuniperEmail, cfg.JuniperPass, nil), log).Run(ctx)
@@ -101,9 +107,21 @@ func serve() error {
 		log.Warn("HUB_TOKEN is not set; /hub/events is off")
 	}
 
+	var ui http.Handler
+	if cfg.AdminPassword != "" {
+		dist, err := fs.Sub(web.Dist, "dist")
+		if err != nil {
+			return err
+		}
+		ui = admin.Handler(st, cfg.AdminPassword, dist,
+			admin.Info{Version: Version, StopSaleWrites: cfg.StopSaleWrites, HubEvents: hub != nil}, log)
+	} else {
+		log.Info("ADMIN_PASSWORD is not set; the admin interface is off")
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpin.New(st, hub),
+		Handler:           httpin.NewWithAdmin(st, hub, ui),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

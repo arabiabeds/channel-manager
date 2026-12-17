@@ -1,0 +1,20 @@
+<!-- Source: Juniper Hotel Extranet API documentation, ExtranetHotelRates > Request. Copied verbatim. -->
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns="http://www.juniper.es/webservice/2007/">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <ExtranetHotelRates>
+      <HotelRatesRQ Version="1.1" Language="en">
+        <Login Email="user@mydomain.com" Password="pass"/>
+        <Hotels>
+          <Hotel Code="125">
+            <Contracts>
+              <Contract Code="177"/>
+            </Contracts>
+          </Hotel>
+        </Hotels>
+        <Date From="2019-10-10" To="2019-10-10"/>
+        <Elements Rates="true" Allotments="true" StopSales="true" Releases="true" Restrictions="true" Supplements="true" Offers="true" AdditionalInfo="true"/>
+      </HotelRatesRQ>
+    </ExtranetHotelRates>
+  </soapenv:Body>
+</soapenv:Envelope>

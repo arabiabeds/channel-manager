@@ -12,7 +12,7 @@ Never yet run against the real systems, so the first hotel is also the first rea
   - [ ] allowed manual rates for the integration user, if `source.manual_rate` will be true;
   - [ ] told us its currency id (Kwentra's id, not the ISO code).
 - [ ] The hotel exists in Juniper with its own hotel code, room types and contract, and prices and allotment have been entered there by hand.
-- [ ] We know, for this hotel: the Kwentra `tenant_id` and channel id; the Juniper `JPCode` and numeric hotel code; every Juniper room type code with its Kwentra room type id; every Juniper board code with its Kwentra rate plan id.
+- [ ] We know, for this hotel: the Kwentra `tenant_id` and channel id; the Juniper `JPCode` and numeric hotel code; every Juniper room type code with its Kwentra room type id; every Juniper board code with its Kwentra rate plan id. `channel-manager juniper-hotel <hotel-code> <from> <to>` lists the hotel's Juniper contracts, room types and boards (once Juniper has registered our IP).
 
 ## 2. Deploy with everything off
 
@@ -54,7 +54,7 @@ Needs explicit approval: from here the service creates real reservations in the 
 - [ ] Within 15 seconds the waiting rooms are sent. Check:
   - [ ] `SELECT booking_code, seq, applied_status, source_ref, blocked_reason FROM channel_manager.reservations WHERE hotel_id = <id>;` shows `applied_status = 'active'` and a `source_ref`;
   - [ ] the hotel sees the reservation in Kwentra with voucher `<locator>-<seq>`, the right room type, rate, nights, guest and (if manual rate) amount;
-  - [ ] the hotel is still enabled. If it was switched off, the incident says why (wrong password, missing permission, wrong tenant): fix it and enable again.
+  - [ ] the hotel is still enabled. If it was switched off, the incident says why (wrong password, missing permission, wrong tenant), and its sale was closed in Juniper: fix it and enable again, which reopens the sale.
 - [ ] Things only the real Kwentra can confirm; note what you see:
   - [ ] reading a reservation by id works (the client assumes `include[]` is accepted);
   - [ ] finding by voucher returns the reservation;
@@ -74,7 +74,7 @@ Needs explicit approval. Our stop sale call has never been sent to Juniper by th
 
 - [ ] Look at what is waiting first: `SELECT hotel_id, target_room_code, night, closed, reason FROM channel_manager.stop_sale_days WHERE closed IS DISTINCT FROM applied_closed ORDER BY 1, 2, 3;`
 - [ ] Set `JUNIPER_DM_URL`, `JUNIPER_EMAIL`, `JUNIPER_PASSWORD`, `STOP_SALE_WRITES=true`; redeploy.
-- [ ] After 30 seconds the rows have `applied_closed = closed`, and Juniper shows those nights closed for those room types and no others.
+- [ ] After 30 seconds the rows have `applied_closed = closed`, and Juniper shows those nights closed for those room types and no others. Relay-off rows of switched-off hotels may be waiting too.
 - [ ] Ask the hotel to set one night to zero rooms, then back: the night closes in Juniper, then reopens.
 - [ ] No `stop_sale_failed` incident is open.
 
@@ -85,6 +85,6 @@ Needs explicit approval. Our stop sale call has never been sent to Juniper by th
 
 ## Stopping
 
-- One hotel: `UPDATE channel_manager.hotels SET enabled = false WHERE id = <id>;` Bookings keep being recorded and are sent when it is enabled again.
+- One hotel: prefer the switch in the admin interface, with or without closing its sale in Juniper. Bookings keep being recorded and are sent when it is enabled again. `UPDATE channel_manager.hotels SET enabled = false WHERE id = <id>;` leaves Juniper open: rooms sold meanwhile do not reach the PMS (a `relay_off_waiting` incident opens).
 - Juniper writes: `STOP_SALE_WRITES=false` and redeploy. Closures keep being recorded.
 - Inbound events: unset `HUB_TOKEN` and redeploy, or pause the target in Push Hub (the hub keeps retrying for a while; events missed for longer must be re-saved by the hotel).

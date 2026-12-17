@@ -115,6 +115,27 @@ WHERE source = $1 AND source_hotel_ref = $2`, source, ref).Scan(&id, &settings)
 	return id, settings, true, nil
 }
 
+// nightsToReopen is the FROM and WHERE of the nights positive availability
+// would reopen: closed, and older than the availability event.
+const nightsToReopen = `
+FROM channel_manager.room_maps rm, channel_manager.ari_avail a
+WHERE rm.hotel_id = $1 AND rm.source_room_ref = $2
+  AND d.hotel_id = rm.hotel_id AND d.target_room_code = rm.target_room_code
+  AND d.night BETWEEN $3::date AND $4::date AND d.closed
+  AND a.hotel_id = rm.hotel_id AND a.source_room_ref = rm.source_room_ref AND a.night = d.night
+  AND a.avail > 0 AND a.event_time > d.changed_at`
+
+// reopenNights reopens them.
+const reopenNights = `UPDATE channel_manager.stop_sale_days d
+SET closed = false, reason = 'availability', changed_at = a.event_time, attempts = CASE WHEN d.applied_closed IS NULL THEN d.attempts ELSE 0 END, next_attempt_at = now()` + nightsToReopen
+
+// holdNights is used instead while the sale is held closed: such a night stays
+// closed and becomes a relay-off night, so the switch-on decides it from the
+// latest availability. A relay-off night is never rewritten by an event, nor is a past night.
+const holdNights = `UPDATE channel_manager.stop_sale_days d
+SET reason = '` + ReasonRelayOff + `', changed_at = a.event_time` + nightsToReopen + `
+  AND d.night >= current_date AND d.reason <> '` + ReasonRelayOff + `'`
+
 // ApplyEvent writes the changes of one event and marks it applied, in one
 // transaction. Last write wins per night on the source's event time.
 func (s *Store) ApplyEvent(ctx context.Context, ev InboundEvent, hotelID int64, ch EventChanges) (err error) {
@@ -125,6 +146,21 @@ func (s *Store) ApplyEvent(ctx context.Context, ev InboundEvent, hotelID int64, 
 	defer func() { _ = tx.Rollback(ctx) }()
 	wrap := func(err error) error { return fmt.Errorf("store: apply event: %w", err) }
 
+	// While the hotel's sale is held closed after a relay switch-off, availability
+	// is stored but reopens nothing in Juniper. The share lock on the hotel row
+	// keeps a switch (which locks it for update) from interleaving with the
+	// event, and the row read is the one the switch committed.
+	held := false
+	if len(ch.Avail) > 0 {
+		err := tx.QueryRow(ctx, "SELECT NOT enabled AND sale_closed FROM channel_manager.hotels WHERE id = $1 FOR SHARE", hotelID).Scan(&held)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return wrap(err)
+		}
+	}
+	reopen := reopenNights
+	if held {
+		reopen = holdNights
+	}
 	for _, a := range ch.Avail {
 		if _, err := tx.Exec(ctx, `INSERT INTO channel_manager.ari_avail (hotel_id, source_room_ref, night, avail, event_time)
 SELECT $1, $2, g::date, $5, $6 FROM generate_series($3::date, $4::date, interval '1 day') AS g
@@ -143,20 +179,12 @@ FROM channel_manager.room_maps rm
 JOIN channel_manager.ari_avail a ON a.hotel_id = rm.hotel_id AND a.source_room_ref = rm.source_room_ref
 WHERE rm.hotel_id = $1 AND rm.source_room_ref = $2 AND a.night BETWEEN $3::date AND $4::date AND a.avail = 0
 ON CONFLICT (hotel_id, target_room_code, night) DO UPDATE
-SET closed = true, reason = EXCLUDED.reason, changed_at = EXCLUDED.changed_at, attempts = 0, next_attempt_at = now()
+SET closed = true, reason = EXCLUDED.reason, changed_at = EXCLUDED.changed_at, attempts = CASE WHEN channel_manager.stop_sale_days.applied_closed IS NULL THEN channel_manager.stop_sale_days.attempts ELSE 0 END, next_attempt_at = now()
 WHERE NOT channel_manager.stop_sale_days.closed`,
 			hotelID, a.RoomRef, a.From, a.To); err != nil {
 			return wrap(err)
 		}
-		if _, err := tx.Exec(ctx, `UPDATE channel_manager.stop_sale_days d
-SET closed = false, reason = 'availability', changed_at = a.event_time, attempts = 0, next_attempt_at = now()
-FROM channel_manager.room_maps rm, channel_manager.ari_avail a
-WHERE rm.hotel_id = $1 AND rm.source_room_ref = $2
-  AND d.hotel_id = rm.hotel_id AND d.target_room_code = rm.target_room_code
-  AND d.night BETWEEN $3::date AND $4::date AND d.closed
-  AND a.hotel_id = rm.hotel_id AND a.source_room_ref = rm.source_room_ref AND a.night = d.night
-  AND a.avail > 0 AND a.event_time > d.changed_at`,
-			hotelID, a.RoomRef, a.From, a.To); err != nil {
+		if _, err := tx.Exec(ctx, reopen, hotelID, a.RoomRef, a.From, a.To); err != nil {
 			return wrap(err)
 		}
 	}

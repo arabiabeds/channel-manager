@@ -122,10 +122,33 @@ WHERE booking_code = $1 AND seq = $2`,
 	return nil
 }
 
-// DisableHotel stops all relaying for the hotel.
+// DisableHotel switches the hotel's relay off and, if it was on, closes its
+// sale in Juniper (see closeSaleTx). A hotel that is already off or unknown is
+// left alone.
 func (s *Store) DisableHotel(ctx context.Context, hotelID int64) error {
-	_, err := s.pool.Exec(ctx, "UPDATE channel_manager.hotels SET enabled = false WHERE id = $1", hotelID)
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
+		return fmt.Errorf("store: disable hotel: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var enabled bool
+	err = tx.QueryRow(ctx, "SELECT enabled FROM channel_manager.hotels WHERE id = $1 FOR UPDATE", hotelID).Scan(&enabled)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("store: disable hotel: %w", err)
+	}
+	if !enabled {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, "UPDATE channel_manager.hotels SET enabled = false WHERE id = $1", hotelID); err != nil {
+		return fmt.Errorf("store: disable hotel: %w", err)
+	}
+	if err := closeSaleTx(ctx, tx, hotelID); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("store: disable hotel: %w", err)
 	}
 	return nil
