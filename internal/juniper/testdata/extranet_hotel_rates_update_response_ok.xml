@@ -1,0 +1,8 @@
+<!-- Source: Juniper Hotel Extranet API documentation, ExtranetHotelRatesUpdate > Response > OK response. Copied verbatim. -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <soap:Body>
+    <ExtranetHotelRatesUpdateResponse xmlns="http://www.juniper.es/webservice/2007/">
+      <ExtranetRatesUpdRS Url="http://xml.bookingengine.es" TimeStamp="2015-11-20T12:59:20.8453087+01:00" IntCode="7uU696U93naBgm1A9WDBvDfRE/cfvNH59Swgciwn3m4="/>
+    </ExtranetHotelRatesUpdateResponse>
+  </soap:Body>
+</soap:Envelope>

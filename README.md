@@ -14,6 +14,7 @@ What runs today: Juniper bookings of connected hotels are relayed to Kwentra as 
 - `migrate`: apply migrations; needs only `DATABASE_URL`.
 - `set-credentials <hotel-id>`: read a hotel's source credentials (a JSON object) from stdin and store them encrypted; needs `DATABASE_URL` and `SECRETS_KEY`.
 - `import-hotels <file.csv>`: load hotels and their room and board maps from one CSV (see Onboarding a hotel); needs only `DATABASE_URL`.
+- `juniper-hotel <hotel-code> <from> <to>`: read-only; print a Juniper hotel's contracts, room types, boards and, per room and night, allotment, stop sale, release and restrictions (see Juniper Extranet); needs only `JUNIPER_DM_URL`, `JUNIPER_EMAIL`, `JUNIPER_PASSWORD`.
 - `healthcheck`: GET `/healthz` on loopback and exit 0 on 200, else 1; needs only `HTTP_ADDR`.
 
 ## Environment
@@ -132,6 +133,16 @@ When the source refuses a booking for overbooking, the nights it names (or every
     UPDATE channel_manager.stop_sale_days SET closed = false, reason = 'manual', next_attempt_at = now() WHERE ...;
 
 Relay switched off: when a hotel's relay goes from on to off, every mapped Juniper room is closed for 365 nights from today, recorded with reason `relay off`. This happens always for the automatic switch-off after a fault, and for a switch-off in the admin interface when the box is checked; never for a hotel that was never on, and a switch-off by SQL leaves Juniper alone. While the hotel stays off the window is extended hourly; the extension also closes a night that enters the window open, unless it was reopened by hand with reason `manual`. Availability events keep being stored but reopen nothing while the sale is held closed: a night they would have reopened becomes a relay-off night. Switching the relay on reopens the relay-off nights from today (reason `relay on`), except nights whose latest availability is 0, which stay closed as `availability 0`; nights closed for other reasons, such as an overbooking refusal, stay closed. A switch-on by SQL is picked up within 15 s. A night reopened before anything was ever sent to Juniper for it is settled without a call. As always, the rows are only recorded, not sent, while `STOP_SALE_WRITES` is off.
+
+## Juniper Extranet
+
+`internal/juniper` has a client for Juniper's Hotel Extranet API (`ExtranetHotelList`, `ExtranetHotelRates`, and `ExtranetHotelRatesUpdate` for allotment as `TotalAvailable`, stop sales, releases and minimum stay / check-in / check-out restrictions; not rates, supplements or offers) and `extranettest`, an in-memory fake for tests. Nothing in `serve` uses it yet. Its endpoint is derived from `JUNIPER_DM_URL`: same host, path `/WebServiceJPDM/DataManagement.asmx`. Juniper allows our server only once its IP is registered for the user (`IP_NOT_REGISTERED` otherwise).
+
+To find the codes for the onboarding CSV, or to check a write, read the hotel (Juniper's numeric hotel code, `target.hotel_id`):
+
+    channel-manager juniper-hotel 1401 2027-01-01 2027-01-31
+
+Contracts that are read-only in Juniper are listed without nights; nights are read only inside each contract's season (at most 366 nights). The Extranet's board codes are numbers, not the letter codes (`SA`, `AD`) of bookings and the CSV.
 
 ## Incidents
 

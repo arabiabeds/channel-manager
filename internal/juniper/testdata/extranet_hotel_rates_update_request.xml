@@ -1,0 +1,250 @@
+<!-- Source: Juniper Hotel Extranet API documentation, ExtranetHotelRatesUpdate > Request. Copied verbatim. -->
+<soapenv:Envelope xmlns:soapenv = "http://schemas.xmlsoap.org/soap/envelope/" xmlns = "http://www.juniper.es/webservice/2007/">
+      <soapenv:Header/>
+      <soapenv:Body>
+            <ExtranetHotelRatesUpdate>
+                  <HotelRatesUpdateRQ Version = "1.1" Language = "en">
+                        <Login Email = "user@mydomain.com" Password = "pass"/>
+                        <Contracts>
+                              <Contract Code = "177">
+                                    <Rates>
+                                          <Rate Type = "Fixed">
+                                                <Dates>
+                                                      <Date From = "2019-10-10" To = "2019-10-10"/>
+                                                </Dates>
+                                                <Prices>
+                                                      <Price RoomTypeCode = "171" BoardCode = "2" Type = "Cost">
+                                                            <Adult Amount = "130"/>
+                                                            <AdultAdditionals>
+                                                                  <AdultAdditional Amount = "100" Order = "1"/>
+                                                            </AdultAdditionals>
+                                                            <ChildrenA>
+                                                                  <ChildA Amount = "30" Order = "1"/>
+                                                            </ChildrenA>
+                                                            <ChildrenB>
+                                                                  <ChildB Amount = "30" Order = "1"/>
+                                                            </ChildrenB>
+                                                      </Price>
+                                                </Prices>
+                                                <Supplements>
+                                                      <Supplement Type = "BoardSupplement" Active = "false" AplicationType = "BasePrice" Mandatory = "false" BaseBoardCode = "1" ExternalCode = "ExtCode123">
+                                                            <Boards>
+                                                                  <Board Code = "2"/>
+                                                            </Boards>
+                                                            <Prices>
+                                                                  <Price Type = "Cost">
+                                                                        <Adult Amount = "56"/>
+                                                                  </Price>
+                                                            </Prices>
+                                                      </Supplement>
+                                                      <ApplicableOccupancies>
+                                                            <Occupancy MinAdults = "2" MaxAdults = "3" MinChildren = "0" MaxChildren = "0"/>
+                                                      </ApplicableOccupancies>
+                                                </Supplements>
+                                          </Rate>
+                                    </Rates>
+                                    <Allotments>
+                                          <Allotment FreeSales = "true">
+                                                <Dates>
+                                                      <Date From = "2019-10-10" To = "2019-10-10"/>
+                                                </Dates>
+                                                <RoomTypes>
+                                                      <RoomType Code = "171"/>
+                                                </RoomTypes>
+                                          </Allotment>
+                                    </Allotments>
+                                    <StopSales>
+                                          <StopSale Action = "OnRequest">
+                                                <Dates>
+                                                      <Date From = "2019-10-10" To = "2019-10-10"/>
+                                                </Dates>
+                                                <RoomTypes>
+                                                      <RoomType Code = "171"/>
+                                                </RoomTypes>
+                                          </StopSale>
+                                    </StopSales>
+                                    <Releases>
+                                          <Release Days = "3">
+                                                <Dates>
+                                                      <Date From = "2019-10-10" To = "2019-10-10"/>
+                                                </Dates>
+                                                <RoomTypes>
+                                                      <RoomType Code = "171"/>
+                                                </RoomTypes>
+                                          </Release>
+                                    </Releases>
+                                    <Restrictions>
+                                          <Restriction Type = "MinimumStay">
+                                                <Dates>
+                                                      <Date From = "2019-10-10" To = "2019-10-10"/>
+                                                </Dates>
+                                                <LengthOfStay MinNights = "5"/>
+                                                <RoomTypes>
+                                                      <RoomType Code = "171"/>
+                                                </RoomTypes>
+                                                <Boards>
+                                                      <Board Code = "2"/>
+                                                </Boards>
+                                                <ApplicationDays WeekDays = "----X--"/>
+                                          </Restriction>
+                                    </Restrictions>
+                                    <Supplements>
+                                          <Supplement Type = "Basic" Code = "10998" Active = "false" AplicationType = "BaseMeal" Mandatory = "true">
+                                                <Dates>
+                                                      <Date From = "2019-09-01" To = "2019-10-31"/>
+                                                </Dates>
+                                                <Boards>
+                                                      <Board Code = "1"/>
+                                                </Boards>
+                                                <Names>
+                                                      <Name Language = "es">Suplemento básico</Name>
+                                                      <Name Language = "en">Basic supplement</Name>
+                                                </Names>
+                                                <Prices>
+                                                      <Price Type = "Cost">
+                                                            <Adult Amount = "52.63"/>
+                                                            <ChildrenA>
+                                                                  <ChildA Amount = "6.32" Order = "1"/>
+                                                                  <ChildA Amount = "6.32" Order = "2"/>
+                                                            </ChildrenA>
+                                                            <ChildrenB>
+                                                                  <ChildB Amount = "7.37" Order = "1"/>
+                                                            </ChildrenB>
+                                                      </Price>
+                                                </Prices>
+                                          </Supplement>
+                                          <Supplement Type = "ShortStay" Code = "11094" Active = "true" AplicationType = "BaseMeal" Mandatory = "true">
+                                                <Dates>
+                                                      <Date From = "2019-09-01" To = "2019-10-31"/>
+                                                </Dates>
+                                                <LengthOfStay MaxNights = "2"/>
+                                                <RoomTypes>
+                                                      <RoomType Code = "887"/>
+                                                </RoomTypes>
+                                                <Names>
+                                                      <Name Language = "es">Estancia corta</Name>
+                                                      <Name Language = "en">Short stay</Name>
+                                                </Names>
+                                                <ApplicationDays WeekDays = "X------"/>
+                                                <Prices>
+                                                      <Price Type = "Cost">
+                                                            <Percent Amount = "4"/>
+                                                      </Price>
+                                                </Prices>
+                                                <ApplicableOccupancies>
+                                                      <Occupancy MinAdults = "1" MaxAdults = "2" MinChildren = "0" MaxChildren = "1"/>
+                                                </ApplicableOccupancies>
+                                          </Supplement>
+                                    </Supplements>
+                                    <Offers>
+                                          <Offer Type = "LowerPrices" Code = "11006" Active = "false" AplicationType = "BaseMeal" Priority = "0" NonRefundable = "false" ApplyAdditionals = "false" ApplyChildren = "false">
+                                                <Dates>
+                                                      <Date From = "2019-09-01" To = "2019-10-31"/>
+                                                </Dates>
+                                                <Boards>
+                                                      <Board Code = "1"/>
+                                                </Boards>
+                                                <Names>
+                                                      <Name Language = "es">Descuento</Name>
+                                                      <Name Language = "en">Discount</Name>
+                                                </Names>
+                                                <Prices>
+                                                      <Price Type = "Cost" BaseType = "ReplaceRatePrice">
+                                                            <Room Amount = "78"/>
+                                                      </Price>
+                                                </Prices>
+                                          </Offer>
+                                          <Offer Type = "EarlyBooking" Code = "11074" Active = "true" AplicationType = "BaseMeal" Priority = "10" NonRefundable = "true" ApplyAdditionals = "true" ApplyChildren = "true" ExternalCode = "ExtCode123">
+                                                <Dates>
+                                                      <Date From = "2019-09-01" To = "2019-10-31"/>
+                                                </Dates>
+                                                <LengthOfStay MinNights = "6"/>
+                                                <Boards>
+                                                      <Board Code = "1"/>
+                                                </Boards>
+                                                <Names>
+                                                      <Name Language = "es">Early booking</Name>
+                                                      <Name Language = "en">Early booking</Name>
+                                                </Names>
+                                                <BookingDates From = "2019-09-01" To = "2019-10-31"/>
+                                                <PaymentConditions PaymentDate = "2020-03-18" Percentage = "10"/>
+                                                <Prices>
+                                                      <Price Type = "Cost" BaseType = "Discount">
+                                                            <Room Amount = "6.67"/>
+                                                      </Price>
+                                                </Prices>
+                                                <AccessConditions>
+                                                      <AccessCondition AllowAccess = "true"/>
+                                                      <AccessCondition AllowAccess = "false">
+                                                            <Country Code = "13" Name = "ARUBA"/>
+                                                      </AccessCondition>
+                                                      <AccessCondition AllowAccess = "false">
+                                                            <Market Code = "6" Name = "International"/>
+                                                            <AgencyGroup Code = "58" Name = "Grupo Agencia"/>
+                                                            <Customer Code = "13984" Name = "AGENCIA"/>
+                                                            <CountryGroup Code = "2" Name = "NORTHAMERICA"/>
+                                                            <Country Code = "12" Name = "MEXICO"/>
+                                                      </AccessCondition>
+                                                </AccessConditions>
+                                          </Offer>
+                                          <Offer Type = "FreeNights" Code = "11075" Active = "true" AplicationType = "BaseMeal" Priority = "10" NonRefundable = "true" ApplyAdditionals = "true" ApplyChildren = "false">
+                                                <Dates>
+                                                      <Date From = "2019-09-01" To = "2019-10-31"/>
+                                                </Dates>
+                                                <ApplyWithOffers>
+                                                      <Offer Code = "11006"/>
+                                                </ApplyWithOffers>
+                                                <Names>
+                                                      <Name Language = "es">Noches gratis</Name>
+                                                      <Name Language = "en">Nights free</Name>
+                                                </Names>
+                                                <FreeNights Nights = "8" Free = "2" ApplyOnce = "true"/>
+                                          </Offer>
+                                          <Offer Type = "BoardUpgrade" Code = "11076" Active = "true" AplicationType = "BaseMeal" Priority = "10" NonRefundable = "true" ApplyAdditionals = "false" ApplyChildren = "true">
+                                                <Dates>
+                                                      <Date From = "2019-09-01" To = "2019-10-31"/>
+                                                </Dates>
+                                                <LengthOfStay MinNights = "6" MaxNights = "10"/>
+                                                <Names>
+                                                      <Name Language = "es">Cambio de régimen</Name>
+                                                      <Name Language = "en">Board upgrade</Name>
+                                                </Names>
+                                                <BoardUpgrade BoardPayCode = "15" BoardGetCode = "7"/>
+                                          </Offer>
+                                          <Offer Type = "FreePaxes" Code = "11077" Active = "true" AplicationType = "BaseMeal" Priority = "10" NonRefundable = "true" ApplyAdditionals = "true" ApplyChildren = "true">
+                                                <Dates>
+                                                      <Date From = "2019-09-01" To = "2019-10-31"/>
+                                                </Dates>
+                                                <LengthOfStay MinNights = "6" MaxNights = "10"/>
+                                                <Names>
+                                                      <Name Language = "es">Niños gratis</Name>
+                                                      <Name Language = "en">Free child</Name>
+                                                </Names>
+                                                <FreePaxes>
+                                                      <ChildrenA>
+                                                            <ChildA Order = "1"/>
+                                                            <ChildA Order = "2"/>
+                                                            <ChildA Order = "3"/>
+                                                      </ChildrenA>
+                                                      <ChildrenB>
+                                                            <ChildB Order = "1"/>
+                                                            <ChildB Order = "2"/>
+                                                            <ChildB Order = "3"/>
+                                                      </ChildrenB>
+                                                </FreePaxes>
+                                          </Offer>
+                                    </Offers>
+                                    <AdditionalInfo>
+                                          <SpecialNotes>
+                                                <Note From = "2019-01-01" To = "2020-01-01">
+                                                      <Text Language = "es">Piscina cerrada por reformas</Text>
+                                                      <Text Language = "en">Pool closed due to renovations</Text>
+                                                </Note>
+                                          </SpecialNotes>
+                                    </AdditionalInfo>
+                              </Contract>
+                        </Contracts>
+                  </HotelRatesUpdateRQ>
+            </ExtranetHotelRatesUpdate>
+      </soapenv:Body>
+</soapenv:Envelope>

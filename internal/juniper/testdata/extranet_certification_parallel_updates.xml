@@ -1,0 +1,14 @@
+<!-- Source: Juniper Hotel Extranet API documentation, Hotel Extranet Certification > Parallel updates. The ExtranetRatesUpdRS fragment is copied verbatim (its IntCode is truncated in the source) and wrapped in the envelope of ExtranetHotelRatesUpdate > Response. -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <soap:Body>
+    <ExtranetHotelRatesUpdateResponse xmlns="http://www.juniper.es/webservice/2007/">
+      <ExtranetRatesUpdRS Url = "https://juniper-uat.bookingengine.es" TimeStamp = "2023-08-07T13:13:33.9502005+02:00" IntCode = "a6h6W...">
+        <Errors>
+          <Error Code = "PARALLEL_UPDATE">
+            <Text>Parallel update not allowed. Wait until old requests have finished.</Text>
+          </Error>
+        </Errors>
+      </ExtranetRatesUpdRS>
+    </ExtranetHotelRatesUpdateResponse>
+  </soap:Body>
+</soap:Envelope>

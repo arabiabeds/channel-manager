@@ -1,0 +1,11 @@
+<!-- Source: Juniper Hotel Extranet API documentation, ExtranetHotelList > Request. Copied verbatim. -->
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns="http://www.juniper.es/webservice/2007/">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <ExtranetHotelList>
+      <HotelListRQ Version="1.1" Language="en">
+        <Login Email="user@mydomain.com" Password="pass"/>
+      </HotelListRQ>
+    </ExtranetHotelList>
+  </soapenv:Body>
+</soapenv:Envelope>

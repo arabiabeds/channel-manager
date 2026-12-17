@@ -12,7 +12,7 @@ Never yet run against the real systems, so the first hotel is also the first rea
   - [ ] allowed manual rates for the integration user, if `source.manual_rate` will be true;
   - [ ] told us its currency id (Kwentra's id, not the ISO code).
 - [ ] The hotel exists in Juniper with its own hotel code, room types and contract, and prices and allotment have been entered there by hand.
-- [ ] We know, for this hotel: the Kwentra `tenant_id` and channel id; the Juniper `JPCode` and numeric hotel code; every Juniper room type code with its Kwentra room type id; every Juniper board code with its Kwentra rate plan id.
+- [ ] We know, for this hotel: the Kwentra `tenant_id` and channel id; the Juniper `JPCode` and numeric hotel code; every Juniper room type code with its Kwentra room type id; every Juniper board code with its Kwentra rate plan id. `channel-manager juniper-hotel <hotel-code> <from> <to>` lists the hotel's Juniper contracts, room types and boards (once Juniper has registered our IP).
 
 ## 2. Deploy with everything off
 

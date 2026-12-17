@@ -1,0 +1,11 @@
+<!-- Source: Juniper Hotel Extranet API documentation, Hotel Extranet Certification > Inventory updates (an Allotments fragment of a request). Copied verbatim. -->
+<Allotments>
+  <Allotment TotalAvailable = "3">
+    <Dates>
+     <Date From = "2020-01-01" To = "2020-01-01"/>
+    </Dates>
+    <RoomTypes>
+     <RoomType Code = "187"/>
+    </RoomTypes>
+  </Allotment>
+</Allotments>

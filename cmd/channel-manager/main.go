@@ -53,8 +53,10 @@ func main() {
 		err = runSetCredentials()
 	case "import-hotels":
 		err = runImportHotels()
+	case "juniper-hotel":
+		err = runJuniperHotel()
 	default:
-		err = fmt.Errorf("unknown command %q (want serve, migrate, healthcheck, set-credentials or import-hotels)", cmd)
+		err = fmt.Errorf("unknown command %q (want serve, migrate, healthcheck, set-credentials, import-hotels or juniper-hotel)", cmd)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "channel-manager:", err)

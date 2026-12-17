@@ -1,0 +1,91 @@
+<!-- Source: Juniper Hotel Extranet API documentation, ExtranetHotelList > Response. Copied verbatim. -->
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <soap:Body>
+    <ExtranetHotelListResponse xmlns="http://www.juniper.es/webservice/2007/">
+      <ExtranetHotelListRS Url="https://juniper-uat.bookingengine.es" TimeStamp="2019-10-25T11:46:32.7223098+02:00" IntCode="Mtc6a+OP6lguYUUWr5d4uVtZcKxCC/HFyBzi9p/xTF4=">
+        <Hotels>
+          <Hotel Code="125" JPCode="JP046300">
+            <Name>APARTAMENTOS ALLSUN PIL-LARI PLAYA</Name>
+            <Zone Code="2">
+              <Name>Playa De Palma</Name>
+              <CompleteName>Playa De Palma - Palma de Mallorca - Majorca - Spain</CompleteName>
+            </Zone>
+            <Category Code="3">
+              <Name>3 Stars</Name>
+            </Category>
+            <Provider Code="58">
+              <Name>Default supplier</Name>
+            </Provider>
+            <AddressInformation>
+              <Address>Calle Marbella 24</Address>
+              <PostalCode>07006</PostalCode>
+              <Longitude>2.627979</Longitude>
+              <Latitude>39.564713</Latitude>
+            </AddressInformation>
+            <Contracts>
+              <Contract Code="177" Active="true" RecommendedPrices="true" DirectPayment="false" ExternalCode="" Currency="USD" ModificationsAllowed="true" MinimumAge="14">
+                <Name>General extranet contract</Name>
+                <Season From="2016-03-07" To="2020-12-31"/>
+                <ChildrenAges FirstRangeFrom="2" FirstRangeTo="7" SecondRangeTo="12"/>
+                <AllowModificationsTo>2022-04-25</AllowModificationsTo>
+                <RoomTypes>
+                  <RoomType Code="5" PriceByRoom="true" MaxPaxes="2" ModificationsAllowed="true" MaxAdultAdditionalOrder="0" MaxChildOrder="1">
+                    <Name>Double</Name>
+                    <Occupancies>
+                      <Occupancy MinAdults="2" MaxAdults="2" MinChildren="0" MaxChildren="0"/>
+                      <Occupancy MinAdults="1" MaxAdults="1" MinChildren="1" MaxChildren="1"/>
+                    </Occupancies>
+                  </RoomType>
+                  <RoomType Code="171" AdditionalFrom="2" PriceByRoom="false" MaxPaxes="3" ModificationsAllowed="true" MaxAdultAdditionalOrder="2" MaxChildOrder="1">
+                    <Name>Triple [PER|ADI]</Name>
+                    <Occupancies>
+                      <Occupancy MinAdults="2" MaxAdults="3" MinChildren="0" MaxChildren="1"/>
+                    </Occupancies>
+                  </RoomType>
+                  <RoomType Code="206" PriceByRoom="false" MaxPaxes="3" ModificationsAllowed="true" MaxAdultAdditionalOrder="0" MaxChildOrder="1">
+                    <Name>Triple [PER]</Name>
+                    <Occupancies>
+                      <Occupancy MinAdults="2" MaxAdults="3" MinChildren="0" MaxChildren="1"/>
+                    </Occupancies>
+                  </RoomType>
+                  <RoomType Code="207" PriceByRoom="true" MaxPaxes="3" ModificationsAllowed="true" MaxAdultAdditionalOrder="0" MaxChildOrder="1">
+                    <Name>Triple [ROO]</Name>
+                    <Occupancies>
+                      <Occupancy MinAdults="2" MaxAdults="3" MinChildren="0" MaxChildren="1"/>
+                    </Occupancies>
+                  </RoomType>
+                  <RoomType Code="208" AdditionalFrom="3" PriceByRoom="true" MaxPaxes="3" ModificationsAllowed="true" MaxAdultAdditionalOrder="1" MaxChildOrder="1">
+                    <Name>Triple [ROO|ADI]</Name>
+                    <Occupancies>
+                      <Occupancy MinAdults="2" MaxAdults="3" MinChildren="0" MaxChildren="1"/>
+                    </Occupancies>
+                  </RoomType>
+                  <RoomType Code="209" AdditionalFrom="3" PriceByRoom="true" MaxPaxes="15" ModificationsAllowed="true" MaxAdultAdditionalOrder="2" MaxChildOrder="2">
+                    <Name>Bigger Room (Pricing Testing)</Name>
+                    <Occupancies>
+                      <Occupancy MinAdults="1" MaxAdults="10" MinChildren="0" MaxChildren="10"/>
+                    </Occupancies>
+                  </RoomType>
+                </RoomTypes>
+                <BoardTypes>
+                  <BoardType Code="1">
+                    <Name>Half Board</Name>
+                  </BoardType>
+                  <BoardType Code="2">
+                    <Name>Bed &amp; Breakfast</Name>
+                  </BoardType>
+                  <BoardType Code="3">
+                    <Name>Room Only</Name>
+                  </BoardType>
+                  <BoardType Code="5">
+                    <Name>All Inclusive</Name>
+                  </BoardType>
+                </BoardTypes>
+              </Contract>
+            </Contracts>
+          </Hotel>
+        </Hotels>
+      </ExtranetHotelListRS>
+    </ExtranetHotelListResponse>
+  </soap:Body>
+</soap:Envelope>
