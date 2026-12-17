@@ -10,7 +10,7 @@ What runs today: Juniper bookings of connected hotels are relayed to Kwentra as 
 
 ## Subcommands
 
-- `serve` (default): run the HTTP server (`GET /healthz`, `GET /readyz`).
+- `serve` (default): run the HTTP server (`GET /healthz`, `GET /readyz`, and the admin interface when `ADMIN_PASSWORD` is set).
 - `migrate`: apply migrations; needs only `DATABASE_URL`.
 - `set-credentials <hotel-id>`: read a hotel's source credentials (a JSON object) from stdin and store them encrypted; needs `DATABASE_URL` and `SECRETS_KEY`.
 - `import-hotels <file.csv>`: load hotels and their room and board maps from one CSV (see Onboarding a hotel); needs only `DATABASE_URL`.
@@ -26,6 +26,7 @@ What runs today: Juniper bookings of connected hotels are relayed to Kwentra as 
 | `MIGRATE_ON_START` | no | `false` | Run migrations before serving. |
 | `KWENTRA_BASE_URL` | no | `https://manage.kwentra.com` | Kwentra API host. |
 | `HUB_TOKEN` | no | | Bearer token Push Hub sends to `/hub/events` (at least 16 characters). Unset = the route and the applier are off. |
+| `ADMIN_PASSWORD` | no | | Password of the admin interface (at least 12 characters). Unset = the interface is off. |
 | `STOP_SALE_WRITES` | no | `false` | Send stop sales to Juniper. When `true` the three variables below are required. |
 | `JUNIPER_DM_URL` | with `STOP_SALE_WRITES` | | Juniper JPDM endpoint URL. |
 | `JUNIPER_EMAIL` | with `STOP_SALE_WRITES` | | Juniper login email. |
@@ -38,13 +39,25 @@ What runs today: Juniper bookings of connected hotels are relayed to Kwentra as 
     go run ./cmd/channel-manager migrate
     go run ./cmd/channel-manager serve
 
+## Admin interface
+
+With `ADMIN_PASSWORD` set, the same server serves a web interface for the operations team on every path that is not one of the routes above (API under `/api/`). It shows the overview, hotels with their mappings, reservations (desired next to applied), stop sale by room and night, inbound events and incidents. Its only writes are: switch a hotel on or off, retry a waiting or blocked reservation (the same as the manual `UPDATE` under Relay, and it brings a delayed retry forward), and mark an incident resolved. Hotels, mappings and credentials stay with the commands below.
+
+One password signs a browser in; sessions are kept in memory (a restart signs everyone out) and expire after 12 hours. Five wrong passwords from one address lock it out for 15 minutes. Behind a TLS proxy, send `X-Forwarded-Proto: https` so the cookie is marked `Secure`. The service has no public route (see Deploy): reach it through a restricted route or a tunnel.
+
+The React app is in `web/` (same stack, type and components as Push Hub's admin UI, with its own identity: a lagoon top bar and mark, see `web/src/styles/identity.css`) and is embedded in the binary from `web/dist`. The Docker image builds it; locally:
+
+    cd web && npm ci && npm run build      # then go build as usual
+    npm run dev                             # Vite on :5174, proxies /api to localhost:18090
+    git checkout web/dist/index.html        # before committing: put the placeholder back
+
 ## Migrations
 
 Embedded goose SQL in `migrations/`. Tables live in the `channel_manager` schema, which is created on demand; the goose version table is `channel_manager.goose_db_version`. Migrations take no lock, so run them from one place only: a single replica with `MIGRATE_ON_START=true`, or the `migrate` subcommand.
 
 ## Onboarding a hotel
 
-There is no UI; hotels are loaded from a CSV file and credentials are stored with one command per hotel. All tables are in the `channel_manager` schema.
+The admin interface shows hotels but does not create them; hotels are loaded from a CSV file and credentials are stored with one command per hotel. All tables are in the `channel_manager` schema.
 
 1. Describe the hotels, rooms and boards in one CSV file and import it. It is validated as a whole first; if any line is wrong nothing is written and every problem is listed as `line N: message`. Then everything is written in one transaction.
 
@@ -86,7 +99,7 @@ There is no UI; hotels are loaded from a CSV file and credentials are stored wit
 
    Delete the file afterwards.
 
-3. Enable the hotel. The database refuses this while credentials are missing.
+3. Enable the hotel (the switch on its page in the admin interface, or SQL). The database refuses this while credentials are missing.
 
         UPDATE channel_manager.hotels SET enabled = true WHERE id = 1;
 

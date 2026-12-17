@@ -1,0 +1,155 @@
+/* Tokens. Every colour, face, size and radius the UI uses is declared here and nowhere else.
+ * Brand steps are the values fetched from arabiabeds.com on 2026-11-25 (.hallmark/brand-spec.md);
+ * role tokens point at a brand step or are derived from one in OKLCH on the same hue.
+ * Light values sit on :root; the dark block below re-derives only the tokens that move. */
+:root {
+  color-scheme: light;
+
+  /* Scale: space, type (15px UI text, ratio 1.13 to 1.18, nothing under 13px), motion, layers */
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.9375rem; --text-md: 1.0625rem; --text-lg: 1.25rem; --text-xl: 1.4375rem; --text-2xl: 1.625rem; --text-3xl: 1.875rem;
+  --text-display-s: 1.4375rem; --text-display: 1.625rem; --text-section: 1.0625rem; --text-title: 0.9375rem; --text-lead: 1.0625rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --container: 1440px; --gutter: 32px; --gap-columns: 24px; --section-gap-s: 24px; --section-gap: 40px; --section-gap-l: 64px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* Faces: one sans for everything, one mono for code and measured figures */
+  --font-display: "Host Grotesk", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display);
+  --font-outlier: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  --tracking-display: -0.015em; --display-weight: 500;
+
+  /* Shape: one radius per nesting level. Controls and wells, panels and dialogs, chips */
+  --radius-xs: 4px; --radius-input: 8px; --radius-card: 12px; --radius-pill: 999px; --rule-hair: 1px;
+  --rail: 14.5rem; --ctl: 40px; --ctl-sm: 34px; --row: 48px; --panel-pad: var(--space-lg);
+
+  /* Brand steps (Arabiabeds, fetched). Never used directly in a rule: roles below point at them. */
+  --brand-50: #f3f2fb; --brand-100: #e6e4f6; --brand-200: #ccc8ee; --brand-300: #a89fe0; --brand-400: #8170cf; --brand-500: #6450bd;
+  --brand-600: #4f3da3; --brand-700: #3c3b7f; --brand-800: #2e2966; --brand-900: #25224f; --brand-950: #161333;
+  --rose-400: #ff6c8c; --rose-500: #ff5375; --rose-700: #c81d46;
+  --gold-400: #ffd23f; --gold-500: #ffc400;
+  --brand-ink: #1a1830;
+
+  /* Surfaces: canvas, panel, well (table heads, code, wells), raised (dialog), hover, field */
+  --color-paper: var(--brand-50);
+  --color-paper-2: oklch(99.2% 0.004 291);
+  --color-paper-3: oklch(94.6% 0.017 291);
+  --color-raised: oklch(99.2% 0.004 291);
+  --color-hover: oklch(94.6% 0.017 291);
+  --color-field: oklch(99.2% 0.004 291);
+  --color-scrim: oklch(22% 0.05 286 / 0.5);
+
+  /* Text and lines */
+  --color-ink: var(--brand-ink);
+  --color-ink-2: oklch(36% 0.045 286);
+  --color-muted: oklch(46% 0.04 286);
+  --color-rule: var(--brand-100);
+  --color-rule-2: var(--brand-200);
+  --color-edge: oklch(57% 0.06 286);
+
+  /* Primary action, current selection, links, focus: the brand violet */
+  --color-accent: var(--brand-600);
+  --color-accent-strong: oklch(37.5% 0.15 286);
+  --color-accent-edge: var(--brand-600);
+  --color-accent-ink: oklch(99.2% 0.004 291);
+  --color-accent-text: var(--brand-600);
+  --color-accent-soft: var(--brand-100);
+  --color-focus: var(--brand-600);
+
+  /* State. ok emerald, warn gold, bad the brand rose-red, cool a calm violet tint */
+  --color-ok: oklch(45% 0.092 164); --color-ok-soft: oklch(95.5% 0.035 164);
+  --color-warn: oklch(46.5% 0.09 87); --color-warn-soft: oklch(95.5% 0.048 87);
+  --color-bad: var(--rose-700); --color-bad-soft: oklch(95% 0.022 15);
+  --color-cool: var(--brand-700); --color-cool-soft: var(--brand-100);
+  --color-error: var(--color-bad); --color-success: var(--color-ok);
+
+  /* The rail: deep brand indigo in both modes, with the rose as its one signal */
+  --color-rail: var(--brand-800);
+  --color-rail-2: var(--brand-700);
+  --color-rail-3: oklch(44% 0.12 283);
+  --color-rail-ink: var(--brand-50);
+  --color-rail-ink-2: var(--brand-200);
+  --color-rail-muted: var(--brand-300);
+  --color-rail-rule: var(--brand-700);
+  --color-rail-edge: var(--brand-400);
+  --color-rail-focus: var(--brand-300);
+  --color-rail-select: var(--brand-300);
+  --color-rail-select-ink: var(--brand-950);
+  --color-signal: var(--rose-500);
+
+  /* Depth: one soft shadow under a raised layer in light; dark swaps it for a hairline ring */
+  --shadow-card: none;
+  --shadow-raised: 0 1px 2px oklch(22% 0.05 286 / 0.08), 0 16px 40px -12px oklch(22% 0.05 286 / 0.28);
+
+  /* The select chevron, drawn in the muted ink of its mode */
+  --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%235b5878' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5'/%3E%3C/svg%3E");
+}
+
+[data-mode="dark"] {
+  color-scheme: dark;
+  --color-paper: var(--brand-950);
+  --color-paper-2: var(--brand-900);
+  --color-paper-3: oklch(24.6% 0.07 283.5);
+  --color-raised: var(--brand-800);
+  --color-hover: var(--brand-800);
+  --color-field: var(--brand-950);
+  --color-scrim: oklch(12% 0.04 284 / 0.72);
+  --color-ink: var(--brand-50);
+  --color-ink-2: oklch(86% 0.03 286);
+  --color-muted: oklch(72% 0.045 286);
+  --color-rule: oklch(36% 0.1 283);
+  --color-rule-2: oklch(44% 0.11 284);
+  --color-edge: oklch(62% 0.08 286);
+  --color-accent: var(--brand-500);
+  --color-accent-strong: oklch(54% 0.16 287.5);
+  --color-accent-edge: var(--brand-400);
+  --color-accent-ink: var(--brand-50);
+  --color-accent-text: var(--brand-300);
+  --color-accent-soft: var(--brand-800);
+  --color-focus: var(--brand-300);
+  --color-ok: oklch(79% 0.14 164); --color-ok-soft: oklch(30% 0.055 164);
+  --color-warn: oklch(86% 0.14 87); --color-warn-soft: oklch(28% 0.036 87);
+  --color-bad: var(--rose-400); --color-bad-soft: oklch(28% 0.05 15);
+  --color-cool: var(--brand-200); --color-cool-soft: var(--brand-800);
+  --color-rail: var(--brand-900);
+  --color-rail-2: var(--brand-800);
+  --color-rail-3: oklch(37% 0.105 283);
+  --shadow-raised: 0 0 0 1px oklch(44% 0.11 284);
+  --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23a9a5c4' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) {
+    color-scheme: dark;
+    --color-paper: var(--brand-950);
+    --color-paper-2: var(--brand-900);
+    --color-paper-3: oklch(24.6% 0.07 283.5);
+    --color-raised: var(--brand-800);
+    --color-hover: var(--brand-800);
+    --color-field: var(--brand-950);
+    --color-scrim: oklch(12% 0.04 284 / 0.72);
+    --color-ink: var(--brand-50);
+    --color-ink-2: oklch(86% 0.03 286);
+    --color-muted: oklch(72% 0.045 286);
+    --color-rule: oklch(36% 0.1 283);
+    --color-rule-2: oklch(44% 0.11 284);
+    --color-edge: oklch(62% 0.08 286);
+    --color-accent: var(--brand-500);
+    --color-accent-strong: oklch(54% 0.16 287.5);
+    --color-accent-edge: var(--brand-400);
+  --color-accent-edge: var(--brand-400);
+    --color-accent-ink: var(--brand-50);
+    --color-accent-text: var(--brand-300);
+    --color-accent-soft: var(--brand-800);
+    --color-focus: var(--brand-300);
+    --color-ok: oklch(79% 0.14 164); --color-ok-soft: oklch(30% 0.055 164);
+    --color-warn: oklch(86% 0.14 87); --color-warn-soft: oklch(28% 0.036 87);
+    --color-bad: var(--rose-400); --color-bad-soft: oklch(28% 0.05 15);
+    --color-cool: var(--brand-200); --color-cool-soft: var(--brand-800);
+    --color-rail: var(--brand-900);
+    --color-rail-2: var(--brand-800);
+    --color-rail-3: oklch(37% 0.105 283);
+    --shadow-raised: 0 0 0 1px oklch(44% 0.11 284);
+    --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23a9a5c4' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5'/%3E%3C/svg%3E");
+  }
+}

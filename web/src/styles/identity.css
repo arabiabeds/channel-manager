@@ -1,0 +1,77 @@
+/* Channel Manager's own identity, set next to the shared tokens and never in place of them.
+ *
+ * tokens.css is the Arabiabeds family (violet, rose, gold) and stays as Push Hub has it. Push Hub owns the deep
+ * indigo rail; this product owns "lagoon", one hue derived in OKLCH the same way tokens.css derives its role
+ * tokens: hue 210, a calm blue-green that sits 120 degrees from the brand violet and well away from rose (error),
+ * gold (warning) and the emerald of ok (164). Lightness steps mirror the brand ramp; chroma is kept inside sRGB.
+ *
+ * It colours only what says "this is Channel Manager": the top bar, the mark and the sign-in panel. Buttons,
+ * links, focus and selection inside the page keep the shared violet accent, so both tools read as one family.
+ */
+:root {
+  --lagoon-50: oklch(97.5% 0.016 210);
+  --lagoon-100: oklch(94% 0.033 210);
+  --lagoon-200: oklch(88% 0.052 210);
+  --lagoon-300: oklch(80% 0.078 210);
+  --lagoon-400: oklch(70% 0.09 210);
+  --lagoon-500: oklch(58% 0.09 210);
+  --lagoon-600: oklch(50% 0.082 210);
+  --lagoon-700: oklch(43% 0.072 212);
+  --lagoon-800: oklch(35% 0.058 214);
+  --lagoon-900: oklch(27% 0.045 216);
+  --lagoon-950: oklch(20% 0.032 218);
+
+  /* The top bar: a pale lagoon band on the light page. Ink 900 on 100 is 12.6:1, nav text 800 on 100 9.4:1,
+     the selected underline and focus ring 700 on 100 6.7:1. */
+  --color-bar: var(--lagoon-100);
+  --color-bar-2: var(--lagoon-50);
+  --color-bar-3: var(--lagoon-200);
+  --color-bar-ink: var(--lagoon-900);
+  --color-bar-ink-2: var(--lagoon-800);
+  --color-bar-muted: var(--lagoon-700);
+  --color-bar-rule: var(--lagoon-200);
+  --color-bar-edge: var(--lagoon-600);
+  --color-bar-focus: var(--lagoon-700);
+  --color-bar-select: var(--lagoon-700);
+  --color-bar-select-ink: var(--lagoon-50);
+
+  /* The mark: a lagoon tile with a light glyph (white on 600 is 5.8:1) */
+  --color-mark: var(--lagoon-600);
+  --color-mark-ink: oklch(99.2% 0.004 210);
+}
+
+/* Dark: the bar deepens to lagoon 900. Ink 50 on 900 is 15:1, nav text 200 on 900 10.5:1,
+   the selected underline and focus ring 300 on 900 8.2:1. */
+[data-mode="dark"] {
+  --color-bar: var(--lagoon-900);
+  --color-bar-2: var(--lagoon-800);
+  --color-bar-3: var(--lagoon-950);
+  --color-bar-ink: var(--lagoon-50);
+  --color-bar-ink-2: var(--lagoon-200);
+  --color-bar-muted: var(--lagoon-300);
+  --color-bar-rule: var(--lagoon-800);
+  --color-bar-edge: var(--lagoon-400);
+  --color-bar-focus: var(--lagoon-300);
+  --color-bar-select: var(--lagoon-300);
+  --color-bar-select-ink: var(--lagoon-950);
+  --color-mark: var(--lagoon-400);
+  --color-mark-ink: var(--lagoon-950);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) {
+    --color-bar: var(--lagoon-900);
+    --color-bar-2: var(--lagoon-800);
+    --color-bar-3: var(--lagoon-950);
+    --color-bar-ink: var(--lagoon-50);
+    --color-bar-ink-2: var(--lagoon-200);
+    --color-bar-muted: var(--lagoon-300);
+    --color-bar-rule: var(--lagoon-800);
+    --color-bar-edge: var(--lagoon-400);
+    --color-bar-focus: var(--lagoon-300);
+    --color-bar-select: var(--lagoon-300);
+    --color-bar-select-ink: var(--lagoon-950);
+    --color-mark: var(--lagoon-400);
+    --color-mark-ink: var(--lagoon-950);
+  }
+}

@@ -21,6 +21,8 @@ type Config struct {
 
 	HubToken string `envconfig:"HUB_TOKEN"`
 
+	AdminPassword string `envconfig:"ADMIN_PASSWORD"`
+
 	StopSaleWrites bool   `envconfig:"STOP_SALE_WRITES" default:"false"`
 	JuniperDMURL   string `envconfig:"JUNIPER_DM_URL"`
 	JuniperEmail   string `envconfig:"JUNIPER_EMAIL"`
@@ -42,6 +44,9 @@ func Load() (Config, error) {
 	}
 	if c.HubToken != "" && len(c.HubToken) < 16 {
 		return Config{}, errors.New("config: HUB_TOKEN must be at least 16 characters")
+	}
+	if c.AdminPassword != "" && len(c.AdminPassword) < 12 {
+		return Config{}, errors.New("config: ADMIN_PASSWORD must be at least 12 characters")
 	}
 	if c.StopSaleWrites {
 		for _, v := range []struct{ name, val string }{{"JUNIPER_DM_URL", c.JuniperDMURL}, {"JUNIPER_EMAIL", c.JuniperEmail}, {"JUNIPER_PASSWORD", c.JuniperPass}} {
