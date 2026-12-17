@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, SkeletonRows } from "../components/states";
 import { Button, Chip, Mono, PageHeader, TextField } from "../components/ui";
 import { formatCount } from "../lib/format";
 import { useT } from "../lib/i18n";
-import { HotelChip } from "../lib/status";
+import { HotelChip, SaleClosedChip } from "../lib/status";
 import { useUrlFilters } from "../lib/url";
 
 const quiet = (n: number) => (n > 0 ? "" : "text-muted");
@@ -48,7 +48,7 @@ export function HotelsPage() {
                   ) : items.map((h) => (
                     <tr key={h.id}>
                       <td><Link className="link font-medium" to={`/hotels/${h.id}`}>{h.name}</Link></td>
-                      <td><HotelChip enabled={h.enabled} /></td>
+                      <td><span className="inline-flex flex-wrap items-center gap-2"><HotelChip enabled={h.enabled} />{h.sale_closed && <SaleClosedChip />}</span></td>
                       <td>{h.credentials_present ? <Chip tone="ok">{t("common.yes")}</Chip> : <Chip tone="warn">{t("common.no")}</Chip>}</td>
                       <td><Mono>{h.source} {h.source_hotel_ref}</Mono></td>
                       <td><Mono>{h.target_hotel_code}</Mono></td>

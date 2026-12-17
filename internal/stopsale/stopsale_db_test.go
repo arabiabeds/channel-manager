@@ -223,8 +223,9 @@ func TestEndToEndStopSale(t *testing.T) {
 		hotel).Scan(&closed, &applied, &attempts, &later); err != nil {
 		t.Fatal(err)
 	}
-	if closed || applied == nil || !*applied || attempts != 1 || !later {
-		t.Errorf("row: closed=%v applied=%v attempts=%d later=%v; want false/true/1/true", closed, applied, attempts, later)
+	// The failed Open may have reached Juniper: what it holds is unknown.
+	if closed || applied != nil || attempts != 1 || !later {
+		t.Errorf("row: closed=%v applied=%v attempts=%d later=%v; want false/NULL/1/true", closed, applied, attempts, later)
 	}
 	var open int
 	if err := conn.QueryRow(ctx, `SELECT count(*) FROM channel_manager.incidents

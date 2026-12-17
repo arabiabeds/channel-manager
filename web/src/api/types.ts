@@ -51,6 +51,8 @@ export interface Hotel {
   source_hotel_ref: string;
   target_hotel_code: string;
   enabled: boolean;
+  /** true = nights from today are held closed in Juniper because the relay was switched off. */
+  sale_closed: boolean;
   credentials_present: boolean;
   created_at: string;
   waiting: number;
@@ -134,6 +136,8 @@ export interface StopSaleHotel {
   hotel_id: number;
   hotel_name: string;
   enabled: boolean;
+  /** true = nights from today are held closed in Juniper because the relay was switched off. */
+  sale_closed: boolean;
   closed_ahead: number;
   pending: number;
   failing: number;
@@ -146,6 +150,7 @@ export interface StopSaleDay {
   closed: boolean;
   /** null = nothing written to Juniper yet. */
   applied_closed: boolean | null;
+  /** "relay off", "relay on", "availability 0", "availability", "manual", "source refused <locator>-<seq>"; anything else is shown raw. */
   reason: string;
   changed_at: string;
   attempts: number;
@@ -160,4 +165,6 @@ export interface StopSaleGrid {
   rooms: CodeMap[];
   days: StopSaleDay[];
   stop_sale_writes: boolean;
+  /** true = this hotel's nights from today are held closed in Juniper because the relay was switched off. */
+  sale_closed: boolean;
 }

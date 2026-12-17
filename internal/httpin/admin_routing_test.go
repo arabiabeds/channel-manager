@@ -152,7 +152,7 @@ func (s *writeStore) n() int {
 	return len(s.writes)
 }
 
-func (s *writeStore) SetHotelEnabled(context.Context, int64, bool) error {
+func (s *writeStore) SetHotelEnabled(context.Context, int64, bool, bool) error {
 	s.note("enabled")
 	return store.ErrNotFound
 }

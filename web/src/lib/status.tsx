@@ -22,6 +22,12 @@ export function HotelChip({ enabled }: { enabled: boolean }) {
   return enabled ? <Chip tone="ok">{t("hotel.on")}</Chip> : <Chip tone="quiet">{t("hotel.off")}</Chip>;
 }
 
+/** Nights from today are held closed in Juniper because the relay was switched off. */
+export function SaleClosedChip() {
+  const t = useT();
+  return <Chip tone="bad" title={t("sale.closedTitle")}>{t("sale.closed")}</Chip>;
+}
+
 export function PriorityChip({ priority }: { priority: string }) {
   const t = useT();
   return priority === "high" ? <Chip tone="bad">{t("incident.high")}</Chip> : <Chip>{t("incident.normal")}</Chip>;
@@ -30,6 +36,7 @@ export function PriorityChip({ priority }: { priority: string }) {
 const KIND_KEY: Record<string, Key> = {
   relay_blocked: "kind.relay_blocked",
   hotel_disabled: "kind.hotel_disabled",
+  relay_off_waiting: "kind.relay_off_waiting",
   booking_unreadable: "kind.booking_unreadable",
   stop_sale_failed: "kind.stop_sale_failed",
   event_unreadable: "kind.event_unreadable",

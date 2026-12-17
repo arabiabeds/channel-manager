@@ -283,7 +283,7 @@ func TestEnableAndResolveOverHTTP(t *testing.T) {
 	if resp.StatusCode != http.StatusConflict || errCode(t, body) != "no_credentials" {
 		t.Fatalf("enable without credentials: %d %s; want 409 no_credentials", resp.StatusCode, body)
 	}
-	resp, body = f.req(t, "POST", "/api/hotels/"+strconv.FormatInt(ready, 10)+"/enabled", `{"enabled":false}`)
+	resp, body = f.req(t, "POST", "/api/hotels/"+strconv.FormatInt(ready, 10)+"/enabled", `{"enabled":false,"close_sale":false}`)
 	if resp.StatusCode != 200 || !strings.Contains(string(body), `"enabled":false`) {
 		t.Fatalf("disable: %d %s", resp.StatusCode, body)
 	}
@@ -291,7 +291,7 @@ func TestEnableAndResolveOverHTTP(t *testing.T) {
 	if resp.StatusCode != 200 || !strings.Contains(string(body), `"enabled":true`) {
 		t.Fatalf("enable: %d %s", resp.StatusCode, body)
 	}
-	resp, _ = f.req(t, "POST", "/api/hotels/999999/enabled", `{"enabled":false}`)
+	resp, _ = f.req(t, "POST", "/api/hotels/999999/enabled", `{"enabled":false,"close_sale":false}`)
 	if resp.StatusCode != http.StatusNotFound {
 		t.Errorf("unknown hotel: %d; want 404", resp.StatusCode)
 	}

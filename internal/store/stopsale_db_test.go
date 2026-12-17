@@ -260,13 +260,24 @@ func TestStopSalesApplied(t *testing.T) {
 		t.Fatalf("StopSalesApplied: %v", err)
 	}
 	after := ssRows(t, conn)
-	for _, n := range []string{"2026-09-01", "2026-09-02"} {
+	// Every keyed row records what was written (Close) with attempts 0,
+	// whatever its closed value is now: 09-03 flipped to open meanwhile.
+	for _, n := range []string{"2026-09-01", "2026-09-02", "2026-09-03"} {
 		r := after[ssKey(h, "A", n)]
 		if r.AppliedClosed == nil || !*r.AppliedClosed || r.Attempts != 0 {
 			t.Errorf("%s: applied=%v attempts=%d; want true/0", n, r.AppliedClosed, r.Attempts)
 		}
 	}
-	for _, n := range []string{"2026-09-03", "2026-09-04"} {
+	// The flipped row keeps everything else: it stays open, so it stays due.
+	{
+		k := ssKey(h, "A", "2026-09-03")
+		b, a := before[k], after[k]
+		b.AppliedClosed, b.Attempts = a.AppliedClosed, a.Attempts
+		if !reflect.DeepEqual(a, b) {
+			t.Errorf("2026-09-03 changed beyond applied/attempts: %+v -> %+v", before[k], a)
+		}
+	}
+	for _, n := range []string{"2026-09-04"} {
 		k := ssKey(h, "A", n)
 		if !reflect.DeepEqual(after[k], before[k]) {
 			t.Errorf("%s changed: %+v -> %+v", n, before[k], after[k])
@@ -279,6 +290,10 @@ func TestStopSalesApplied(t *testing.T) {
 	var dueNights []string
 	for _, r := range due {
 		dueNights = append(dueNights, r.Night)
+		// 09-03 was written now: it is no longer never-written, so its Open goes out.
+		if r.Night == "2026-09-03" && (r.Closed || r.NeverWritten || r.Attempts != 0) {
+			t.Errorf("2026-09-03 due row = %+v; want open, written before, attempts 0", r)
+		}
 	}
 	if !reflect.DeepEqual(dueNights, []string{"2026-09-03", "2026-09-04"}) {
 		t.Errorf("due after apply = %v; want [2026-09-03 2026-09-04]", dueNights)

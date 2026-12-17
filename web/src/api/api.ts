@@ -15,7 +15,9 @@ export const api = {
 
   hotels: () => request<{ items: Hotel[] }>("GET", "/hotels"),
   hotel: (id: string) => request<HotelDetail>("GET", `/hotels/${enc(id)}`),
-  setHotelEnabled: (id: number, enabled: boolean) => request<HotelDetail>("POST", `/hotels/${id}/enabled`, { enabled }),
+  /** Switching off must say whether to close sale in Juniper; switching on must not (the API rejects it). */
+  setHotelEnabled: (id: number, body: { enabled: true } | { enabled: false; close_sale: boolean }) =>
+    request<HotelDetail>("POST", `/hotels/${id}/enabled`, body),
 
   reservations: (q: Query) => request<ListPage<Reservation>>("GET", withQuery("/reservations", q)),
   reservation: (code: string, seq: string) => request<ReservationDetail>("GET", `/reservations/${enc(code)}/${enc(seq)}`),

@@ -88,6 +88,7 @@ func serve() error {
 	}
 	go reader.New(st, log).Run(ctx)
 	go relay.New(st, box, map[string]relay.Source{"kwentra": adapter.New(cfg.KwentraBaseURL, st, box, nil)}, log).Run(ctx)
+	go relay.NewOffWatch(st, log).Run(ctx)
 
 	if cfg.StopSaleWrites {
 		go stopsale.New(st, juniper.NewStopSale(cfg.JuniperDMURL, cfg.JuniperEmail, cfg.JuniperPass, nil), log).Run(ctx)

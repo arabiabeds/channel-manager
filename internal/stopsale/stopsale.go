@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	batchSize = 500
+	batchSize = 2000
 	interval  = 30 * time.Second
 	baseDelay = 60 * time.Second
 	maxDelay  = time.Hour
@@ -26,6 +26,7 @@ type Store interface {
 	DueStopSales(ctx context.Context, limit int) ([]store.StopSaleRow, error)
 	StopSalesApplied(ctx context.Context, keys []store.StopSaleKey, closed bool) error
 	StopSalesRetry(ctx context.Context, keys []store.StopSaleKey, delay time.Duration) error
+	StopSalesPostpone(ctx context.Context, keys []store.StopSaleKey, delay time.Duration) error
 	OpenIncident(ctx context.Context, in store.Incident) error
 	ResolveIncidents(ctx context.Context, kind string, hotelID int64, bookingCode string, seq int) error
 }
@@ -66,12 +67,46 @@ type groupKey struct {
 	closed bool
 }
 
-// RunOnce writes one batch of due nights. A store error aborts it.
+// RunOnce writes the due nights, batchSize at a time, and fetches again while
+// a batch came back full. Every row of a batch leaves the due set (written, or
+// postponed by StopSalesRetry or StopSalesPostpone), so it ends. A store error aborts it.
 func (w *Writer) RunOnce(ctx context.Context) error {
-	rows, err := w.st.DueStopSales(ctx, batchSize)
-	if err != nil {
-		return err
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		rows, err := w.st.DueStopSales(ctx, batchSize)
+		if err != nil {
+			return err
+		}
+		if err := w.write(ctx, rows); err != nil {
+			return err
+		}
+		if len(rows) < batchSize {
+			return nil
+		}
 	}
+}
+
+// write sends one batch, a Juniper call per hotel and closed value.
+func (w *Writer) write(ctx context.Context, rows []store.StopSaleRow) error {
+	// An Open for a night Juniper was never told is closed would reopen a night
+	// someone may have closed by hand in Juniper: settle it without a call.
+	var settled []store.StopSaleKey
+	send := rows[:0:0]
+	for _, r := range rows {
+		if !r.Closed && r.NeverWritten {
+			settled = append(settled, store.StopSaleKey{HotelID: r.HotelID, RoomCode: r.RoomCode, Night: r.Night})
+		} else {
+			send = append(send, r)
+		}
+	}
+	if len(settled) > 0 {
+		if err := w.st.StopSalesApplied(ctx, settled, false); err != nil {
+			return err
+		}
+	}
+	rows = send
 	var order []groupKey
 	groups := map[groupKey][]store.StopSaleRow{}
 	for _, r := range rows {
@@ -92,11 +127,21 @@ func (w *Writer) RunOnce(ctx context.Context) error {
 	return nil
 }
 
+// fail records a write that failed at Juniper: it may have reached Juniper.
 func (w *Writer) fail(ctx context.Context, hotelID int64, detail string, keys []store.StopSaleKey, delay time.Duration) error {
 	if err := w.st.OpenIncident(ctx, store.Incident{Kind: "stop_sale_failed", Priority: "high", HotelID: hotelID, Detail: detail}); err != nil {
 		return err
 	}
 	return w.st.StopSalesRetry(ctx, keys, delay)
+}
+
+// refuse records rows that cannot be sent as they are (settings or room code):
+// no call was made, so what Juniper holds is as known as before.
+func (w *Writer) refuse(ctx context.Context, hotelID int64, detail string, keys []store.StopSaleKey) error {
+	if err := w.st.OpenIncident(ctx, store.Incident{Kind: "stop_sale_failed", Priority: "high", HotelID: hotelID, Detail: detail}); err != nil {
+		return err
+	}
+	return w.st.StopSalesPostpone(ctx, keys, maxDelay)
 }
 
 func (w *Writer) group(ctx context.Context, k groupKey, rows []store.StopSaleRow) error {
@@ -111,13 +156,13 @@ func (w *Writer) group(ctx context.Context, k groupKey, rows []store.StopSaleRow
 		ContractType string `json:"contract_type"`
 	}
 	if err := json.Unmarshal(rows[0].TargetSettings, &cfg); err != nil || cfg.HotelID <= 0 {
-		return w.fail(ctx, k.hotel, "hotels.target_settings needs a positive hotel_id", keys, maxDelay)
+		return w.refuse(ctx, k.hotel, "hotels.target_settings needs a positive hotel_id", keys)
 	}
 	byRoom := map[int][]string{}
 	for _, r := range rows {
 		code, err := strconv.Atoi(r.RoomCode)
 		if err != nil || code <= 0 {
-			return w.fail(ctx, k.hotel, "room code "+strconv.Quote(r.RoomCode)+" is not a positive number", keys, maxDelay)
+			return w.refuse(ctx, k.hotel, "room code "+strconv.Quote(r.RoomCode)+" is not a positive number", keys)
 		}
 		byRoom[code] = append(byRoom[code], r.Night)
 	}

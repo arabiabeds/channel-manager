@@ -99,11 +99,14 @@ type AdminHotel struct {
 	Waiting            int             `json:"waiting"`
 	Blocked            int             `json:"blocked"`
 	OpenIncidents      int             `json:"open_incidents"`
+	// SaleClosed: the sale is held closed in Juniper because the relay was
+	// switched off (hotels.sale_closed).
+	SaleClosed bool `json:"sale_closed"`
 }
 
 const adminHotelSelect = `SELECT h.id, h.name, h.source, h.source_hotel_ref, h.target_hotel_code, h.enabled,
   h.source_credentials_enc IS NOT NULL, h.created_at, h.source_settings, h.target_settings,
-  COALESCE(res.waiting, 0), COALESCE(res.blocked, 0), COALESCE(inc.open, 0)
+  COALESCE(res.waiting, 0), COALESCE(res.blocked, 0), COALESCE(inc.open, 0), h.sale_closed
 FROM channel_manager.hotels h
 LEFT JOIN (SELECT r.hotel_id, count(*) FILTER (WHERE NOT ` + resBlocked + `) AS waiting,
     count(*) FILTER (WHERE ` + resBlocked + `) AS blocked
@@ -115,7 +118,7 @@ func scanAdminHotel(row pgx.Row) (AdminHotel, error) {
 	var h AdminHotel
 	var src, tgt []byte
 	err := row.Scan(&h.ID, &h.Name, &h.Source, &h.SourceHotelRef, &h.TargetHotelCode, &h.Enabled,
-		&h.CredentialsPresent, &h.CreatedAt, &src, &tgt, &h.Waiting, &h.Blocked, &h.OpenIncidents)
+		&h.CredentialsPresent, &h.CreatedAt, &src, &tgt, &h.Waiting, &h.Blocked, &h.OpenIncidents, &h.SaleClosed)
 	h.SourceSettings, h.TargetSettings = src, tgt
 	return h, err
 }
@@ -194,9 +197,26 @@ func (s *Store) adminMaps(ctx context.Context, sql string, id int64) ([]AdminMap
 	return out, nil
 }
 
-// SetHotelEnabled switches relaying for a hotel on or off.
-func (s *Store) SetHotelEnabled(ctx context.Context, id int64, enabled bool) error {
-	tag, err := s.pool.Exec(ctx, "UPDATE channel_manager.hotels SET enabled = $2 WHERE id = $1", id, enabled)
+// SetHotelEnabled switches relaying for a hotel on or off, in one transaction
+// under a lock on the hotel row. Switching off a hotel that was on with
+// closeSale closes its sale in Juniper (see closeSaleTx). Switching on always
+// reopens the nights closed by a switch-off (see reopenSaleTx), even when the
+// hotel was already on, so it also heals leftovers; closeSale is ignored then.
+func (s *Store) SetHotelEnabled(ctx context.Context, id int64, enabled, closeSale bool) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("store: set hotel enabled: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var was bool
+	err = tx.QueryRow(ctx, "SELECT enabled FROM channel_manager.hotels WHERE id = $1 FOR UPDATE", id).Scan(&was)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("store: set hotel enabled: %w", err)
+	}
+	_, err = tx.Exec(ctx, "UPDATE channel_manager.hotels SET enabled = $2 WHERE id = $1", id, enabled)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23514" { // check_violation: enabled without credentials
 		return ErrNoCredentials
@@ -204,8 +224,18 @@ func (s *Store) SetHotelEnabled(ctx context.Context, id int64, enabled bool) err
 	if err != nil {
 		return fmt.Errorf("store: set hotel enabled: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
+	if was && !enabled && closeSale {
+		if err := closeSaleTx(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	if enabled {
+		if err := reopenSaleTx(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("store: set hotel enabled: %w", err)
 	}
 	return nil
 }
@@ -551,6 +581,8 @@ type AdminStopSaleHotel struct {
 	Pending     int        `json:"pending"`      // rows of any date not yet written as wanted
 	Failing     int        `json:"failing"`      // pending rows with a failed attempt
 	LastChange  *time.Time `json:"last_change"`
+	// SaleClosed: the sale is held closed because the relay was switched off.
+	SaleClosed bool `json:"sale_closed"`
 }
 
 // AdminStopSaleHotels returns the stop sale summary of every hotel.
@@ -559,7 +591,8 @@ func (s *Store) AdminStopSaleHotels(ctx context.Context) ([]AdminStopSaleHotel, 
   count(d.night) FILTER (WHERE d.closed AND d.night >= current_date),
   count(d.night) FILTER (WHERE d.closed IS DISTINCT FROM d.applied_closed),
   count(d.night) FILTER (WHERE d.closed IS DISTINCT FROM d.applied_closed AND d.attempts > 0),
-  max(d.changed_at)
+  max(d.changed_at),
+  h.sale_closed
 FROM channel_manager.hotels h LEFT JOIN channel_manager.stop_sale_days d ON d.hotel_id = h.id
 GROUP BY h.id ORDER BY h.name, h.id`)
 	if err != nil {
@@ -569,7 +602,7 @@ GROUP BY h.id ORDER BY h.name, h.id`)
 	out := []AdminStopSaleHotel{}
 	for rows.Next() {
 		var h AdminStopSaleHotel
-		if err := rows.Scan(&h.HotelID, &h.HotelName, &h.Enabled, &h.ClosedAhead, &h.Pending, &h.Failing, &h.LastChange); err != nil {
+		if err := rows.Scan(&h.HotelID, &h.HotelName, &h.Enabled, &h.ClosedAhead, &h.Pending, &h.Failing, &h.LastChange, &h.SaleClosed); err != nil {
 			return nil, fmt.Errorf("store: admin stop sale hotels: %w", err)
 		}
 		out = append(out, h)

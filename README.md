@@ -41,7 +41,7 @@ What runs today: Juniper bookings of connected hotels are relayed to Kwentra as 
 
 ## Admin interface
 
-With `ADMIN_PASSWORD` set, the same server serves a web interface for the operations team on every path that is not one of the routes above (API under `/api/`). It shows the overview, hotels with their mappings, reservations (desired next to applied), stop sale by room and night, inbound events and incidents. Its only writes are: switch a hotel on or off, retry a waiting or blocked reservation (the same as the manual `UPDATE` under Relay, and it brings a delayed retry forward), and mark an incident resolved. Hotels, mappings and credentials stay with the commands below.
+With `ADMIN_PASSWORD` set, the same server serves a web interface for the operations team on every path that is not one of the routes above (API under `/api/`). It shows the overview, hotels with their mappings, reservations (desired next to applied), stop sale by room and night, inbound events and incidents. Its only writes are: switch a hotel on or off (switching off asks whether to close the hotel's sale in Juniper, a checkbox that is on by default; switching on reopens it, see Stop sale), retry a waiting or blocked reservation (the same as the manual `UPDATE` under Relay, and it brings a delayed retry forward), and mark an incident resolved. Hotels, mappings and credentials stay with the commands below.
 
 One password signs a browser in; sessions are kept in memory (a restart signs everyone out) and expire after 12 hours. Five wrong passwords from one address lock it out for 15 minutes. Behind a TLS proxy, send `X-Forwarded-Proto: https` so the cookie is marked `Secure`. The service has no public route (see Deploy): reach it through a restricted route or a tunnel.
 
@@ -115,7 +115,7 @@ Every 15 s the relay sends rooms whose desired state differs from what was appli
 
     UPDATE channel_manager.reservations SET blocked_desired_at = NULL, blocked_reason = NULL WHERE ...;
 
-An authentication or permission failure disables the hotel (`enabled = false`) so the account is not locked out; fix the cause, then set `enabled = true` again.
+An authentication or permission failure disables the hotel (`enabled = false`) so the account is not locked out, and closes the hotel's sale in Juniper (see Stop sale); fix the cause, then switch the relay on in the admin interface (or `UPDATE channel_manager.hotels SET enabled = true WHERE id = ...;`), which reopens the sale.
 
 ## Push Hub events
 
@@ -123,13 +123,15 @@ An authentication or permission failure disables the hotel (`enabled = false`) s
 
 Status codes: 200 stored (new or duplicate), 400 unknown source or unreadable event, 401 bad token, 413 body over 6 MiB, 500 store failure (the hub retries it).
 
-Events are stored in `channel_manager.inbound_events`, deduplicated on (source, the source's event id, body hash), and applied every 5 s, oldest first. Events of unknown hotels are skipped; events that cannot be read raise an `event_unreadable` incident and are skipped. Per night the last write wins on the source's event time; an older event changes nothing. Availability is kept in `ari_avail` and rates in `ari_rates` (rates are not sent anywhere yet). Availability 0 closes the night for every mapped Juniper room code; availability above 0 reopens only nights this service closed, and only when the value is newer than the closure.
+Events are stored in `channel_manager.inbound_events`, deduplicated on (source, the source's event id, body hash), and applied every 5 s, oldest first. Events of unknown hotels are skipped; events that cannot be read raise an `event_unreadable` incident and are skipped. Per night the last write wins on the source's event time; an older event changes nothing. Availability is kept in `ari_avail` and rates in `ari_rates` (rates are not sent anywhere yet). Availability 0 closes the night for every mapped Juniper room code; availability above 0 reopens only nights this service closed, and only when the value is newer than the closure; while a hotel's sale is held closed after a relay switch-off nothing is reopened (see Stop sale).
 
 ## Stop sale
 
 When the source refuses a booking for overbooking, the nights it names (or every night of the stay when it names none) are closed for every Juniper room code mapped to that source room. They are recorded in `channel_manager.stop_sale_days` and sent to Juniper only when `STOP_SALE_WRITES=true`; otherwise they are recorded but not sent. A failed write is retried with a growing delay (up to 1 h) and raises a `stop_sale_failed` incident. Availability events from the source also drive it (see Push Hub events): availability 0 closes the night, and availability above 0 reopens only nights this service closed. To reopen by hand:
 
     UPDATE channel_manager.stop_sale_days SET closed = false, reason = 'manual', next_attempt_at = now() WHERE ...;
+
+Relay switched off: when a hotel's relay goes from on to off, every mapped Juniper room is closed for 365 nights from today, recorded with reason `relay off`. This happens always for the automatic switch-off after a fault, and for a switch-off in the admin interface when the box is checked; never for a hotel that was never on, and a switch-off by SQL leaves Juniper alone. While the hotel stays off the window is extended hourly; the extension also closes a night that enters the window open, unless it was reopened by hand with reason `manual`. Availability events keep being stored but reopen nothing while the sale is held closed: a night they would have reopened becomes a relay-off night. Switching the relay on reopens the relay-off nights from today (reason `relay on`), except nights whose latest availability is 0, which stay closed as `availability 0`; nights closed for other reasons, such as an overbooking refusal, stay closed. A switch-on by SQL is picked up within 15 s. A night reopened before anything was ever sent to Juniper for it is settled without a call. As always, the rows are only recorded, not sent, while `STOP_SALE_WRITES` is off.
 
 ## Incidents
 
@@ -141,7 +143,8 @@ Things a person must look at are rows in `channel_manager.incidents`, one open r
 Kinds:
 
 - `relay_blocked`: a room cannot be sent to the source (high for an active booking). Resolved when the room is applied.
-- `hotel_disabled`: the hotel was disabled after an authentication or settings fault. Resolve it by hand after fixing the cause and enabling the hotel.
+- `hotel_disabled`: the relay was switched off after an authentication or settings fault; the hotel's sale is closed in Juniper. Resolve it by hand after fixing the cause and enabling the hotel.
+- `relay_off_waiting` (high): the relay of a hotel is off and rooms wait to be sent to its PMS. One per hotel; resolved when the relay is switched on.
 - `booking_unreadable`: a booking archive payload of a known hotel cannot be parsed. Resolve by hand.
 - `stop_sale_failed`: a stop sale write failed or the hotel's `target_settings`/room codes are invalid. Resolved when a write for the hotel succeeds.
 

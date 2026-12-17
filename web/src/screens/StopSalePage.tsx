@@ -7,8 +7,8 @@ import { HotelSelect } from "../components/HotelSelect";
 import { EmptyState, ErrorState, Loading, SkeletonRows } from "../components/states";
 import { Button, Facts, Mono, PageHeader, Panel, Time, When } from "../components/ui";
 import { addDays, formatCount, formatNight, isoDate } from "../lib/format";
-import { useT, type Key } from "../lib/i18n";
-import { HotelChip } from "../lib/status";
+import { useT, type Key, type Translator } from "../lib/i18n";
+import { HotelChip, SaleClosedChip } from "../lib/status";
 import { useUrlFilters } from "../lib/url";
 
 const DAYS = 28;
@@ -27,6 +27,30 @@ const CELL_CLASS: Record<CellKind, string> = {
 const CELL_KEY: Record<CellKind, Key> = {
   none: "ss.none", closed: "ss.closed", closing: "ss.closing", opening: "ss.opening", reopened: "ss.reopened",
 };
+
+const RELAY_OFF = "relay off";
+const REFUSED_PREFIX = "source refused ";
+
+/** A closure's reason in words; a code this screen does not know is shown raw. */
+function reasonLabel(t: Translator, reason: string): string {
+  if (reason.startsWith(REFUSED_PREFIX)) return t("ss.reasonRefused", { ref: reason.slice(REFUSED_PREFIX.length) });
+  switch (reason) {
+    case "relay off": return t("ss.reasonRelayOff");
+    case "relay on": return t("ss.reasonRelayOn");
+    case "availability 0": return t("ss.reasonAvailability0");
+    case "availability": return t("ss.reasonAvailability");
+    case "manual": return t("ss.reasonManual");
+    default: return reason;
+  }
+}
+
+function ReasonFact({ reason }: { reason: string }) {
+  const t = useT();
+  const label = reasonLabel(t, reason);
+  return <span>{label}{label !== reason && <> <Mono title={reason} className="text-xs text-muted">{reason}</Mono></>}</span>;
+}
+
+const isRelayOff = (d: StopSaleDay | undefined) => d?.closed === true && d.reason === RELAY_OFF;
 
 function WritesOffNote() {
   const t = useT();
@@ -58,7 +82,7 @@ export function StopSalePage() {
                   ) : items.map((h) => (
                     <tr key={h.hotel_id}>
                       <td><Link className="link font-medium" to={`/stop-sale/${h.hotel_id}`}>{h.hotel_name}</Link></td>
-                      <td><HotelChip enabled={h.enabled} /></td>
+                      <td><span className="inline-flex flex-wrap items-center gap-2"><HotelChip enabled={h.enabled} />{h.sale_closed && <SaleClosedChip />}</span></td>
                       <td className={`num ${h.closed_ahead > 0 ? "" : "text-muted"}`}>{formatCount(h.closed_ahead)}</td>
                       <td className={`num ${h.pending > 0 ? "text-warn" : "text-muted"}`}>{formatCount(h.pending)}</td>
                       <td className={`num ${h.failing > 0 ? "text-bad" : "text-muted"}`}>{formatCount(h.failing)}</td>
@@ -100,6 +124,7 @@ export function StopSaleGridPage() {
       <PageHeader title={g ? t("ss.gridTitle", { name: g.hotel_name }) : t("nav.stopSale")} description={t("ss.gridDescription")}
         actions={g ? <Link className="link" to={`/hotels/${g.hotel_id}`}>{t("ss.hotelLink")}</Link> : undefined} />
       {g && !g.stop_sale_writes && <WritesOffNote />}
+      {g?.sale_closed && <p className="note note--bad mb-4">{t("ss.saleClosedNote")}</p>}
       <section className="panel">
         <div className="filters">
           <div className="filters__row filters__row--bare grid grid-cols-6 gap-x-4">
@@ -145,12 +170,15 @@ export function StopSaleGridPage() {
                             <span className="block text-xs text-muted">{r.source_ref ? t("ss.sourceRoom", { ref: r.source_ref }) : t("ss.unmapped")}</span>
                           </th>
                           {nights.map((n) => {
-                            const kind = cellKind(byKey.get(`${r.target_code}|${n}`));
+                            const day = byKey.get(`${r.target_code}|${n}`);
+                            const kind = cellKind(day);
+                            const relayOff = isRelayOff(day);
+                            const state = relayOff && day ? `${t(CELL_KEY[kind])} (${reasonLabel(t, day.reason)})` : t(CELL_KEY[kind]);
                             const isSel = selected?.room === r.target_code && selected.night === n;
                             return (
                               <td key={n}>
-                                <button type="button" className={`ss-cell ${CELL_CLASS[kind]}`} aria-pressed={isSel}
-                                  aria-label={`${r.target_code}, ${formatNight(n)}: ${t(CELL_KEY[kind])}`} title={`${formatNight(n)}: ${t(CELL_KEY[kind])}`}
+                                <button type="button" className={`ss-cell ${CELL_CLASS[kind]}${relayOff ? " ss-cell--relay-off" : ""}`} aria-pressed={isSel}
+                                  aria-label={`${r.target_code}, ${formatNight(n)}: ${state}`} title={`${formatNight(n)}: ${state}`}
                                   onClick={() => setSelected(isSel ? null : { room: r.target_code, night: n })} />
                               </td>
                             );
@@ -164,6 +192,7 @@ export function StopSaleGridPage() {
                   {(["closed", "closing", "opening", "reopened", "none"] as CellKind[]).map((k) => (
                     <span key={k}><span className={`ss-cell ${CELL_CLASS[k]}`} aria-hidden="true" />{t(CELL_KEY[k])}</span>
                   ))}
+                  <span><span className="ss-cell ss-cell--closed ss-cell--relay-off" aria-hidden="true" />{t("ss.relayOff")}</span>
                 </div>
               </>
             )}
@@ -175,7 +204,7 @@ export function StopSaleGridPage() {
               [t("ss.state"), t(CELL_KEY[cellKind(sel)])],
               [t("ss.wanted"), t(sel.closed ? "ss.wantClosed" : "ss.wantOpen")],
               [t("ss.inJuniper"), t(sel.applied_closed === null ? "ss.juniperNothing" : sel.applied_closed ? "ss.juniperClosed" : "ss.juniperOpen")],
-              [t("ss.reason"), sel.reason],
+              [t("ss.reason"), <ReasonFact key="r" reason={sel.reason} />],
               [t("ss.changed"), <Time key="c" iso={sel.changed_at} />],
               [t("ss.attempts"), <Mono key="a">{sel.attempts}</Mono>],
               ...(sel.closed !== sel.applied_closed ? [[t("ss.nextAttempt"), <Time key="n" iso={sel.next_attempt_at} />] as [string, ReactNode]] : []),

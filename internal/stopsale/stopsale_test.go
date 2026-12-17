@@ -41,6 +41,7 @@ type fakeStore struct {
 	limits    []int
 	applied   []keyedCall
 	retries   []keyedCall
+	postpones []keyedCall
 	incidents []store.Incident
 	resolves  []resolveCall
 	fail      map[string]error
@@ -72,6 +73,13 @@ func (s *fakeStore) StopSalesRetry(_ context.Context, keys []store.StopSaleKey, 
 	defer s.mu.Unlock()
 	s.retries = append(s.retries, keyedCall{Keys: append([]store.StopSaleKey(nil), keys...), Delay: delay})
 	return s.fail["StopSalesRetry"]
+}
+
+func (s *fakeStore) StopSalesPostpone(_ context.Context, keys []store.StopSaleKey, delay time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.postpones = append(s.postpones, keyedCall{Keys: append([]store.StopSaleKey(nil), keys...), Delay: delay})
+	return s.fail["StopSalesPostpone"]
 }
 
 func (s *fakeStore) OpenIncident(_ context.Context, in store.Incident) error {
@@ -180,8 +188,8 @@ func TestGroupsIntoOneUpdatePerHotel(t *testing.T) {
 	up := &fakeUpdater{}
 	runOnce(t, st, up)
 
-	if !reflect.DeepEqual(st.limits, []int{500}) {
-		t.Errorf("DueStopSales limits = %v; want [500]", st.limits)
+	if !reflect.DeepEqual(st.limits, []int{2000}) {
+		t.Errorf("DueStopSales limits = %v; want [2000]", st.limits)
 	}
 	if len(up.reqs) != 2 {
 		t.Fatalf("%d Updates; want 2: %+v", len(up.reqs), up.reqs)
@@ -355,9 +363,14 @@ func TestBadSettingsOrRoomCode(t *testing.T) {
 			if len(st.incidents) != 1 || st.incidents[0].Kind != "stop_sale_failed" || st.incidents[0].Priority != "high" || st.incidents[0].HotelID != 1 {
 				t.Errorf("incidents = %+v; want one stop_sale_failed/high for hotel 1", st.incidents)
 			}
-			r := callsFor(st.retries, 1)
+			// Refused before any call: postponed by 1h, no attempt counted,
+			// applied_closed kept (StopSalesPostpone, not StopSalesRetry).
+			r := callsFor(st.postpones, 1)
 			if len(r) != 1 || r[0].Delay != time.Hour || !reflect.DeepEqual(sortKeys(r[0].Keys), keysOf(bad...)) {
-				t.Errorf("StopSalesRetry = %+v; want keys %v, 1h", r, keysOf(bad...))
+				t.Errorf("StopSalesPostpone = %+v; want keys %v, 1h", r, keysOf(bad...))
+			}
+			if rr := callsFor(st.retries, 1); len(rr) != 0 {
+				t.Errorf("StopSalesRetry for a refusal without a call: %+v", rr)
 			}
 			if a := callsFor(st.applied, 1); len(a) != 0 {
 				t.Errorf("StopSalesApplied for bad group: %+v", a)
@@ -377,10 +390,15 @@ func TestStoreErrorsFailRunOnce(t *testing.T) {
 		{"ResolveIncidents", nil},
 		{"OpenIncident", errors.New("juniper down")},
 		{"StopSalesRetry", errors.New("juniper down")},
+		{"StopSalesPostpone", nil}, // with invalid settings, below
 	}
 	for _, tc := range cases {
 		t.Run(tc.method, func(t *testing.T) {
-			st := newStore(ssr(1, settings2261, "100", "2026-09-24", true, 0))
+			settings := settings2261
+			if tc.method == "StopSalesPostpone" {
+				settings = `{}`
+			}
+			st := newStore(ssr(1, settings, "100", "2026-09-24", true, 0))
 			st.fail[tc.method] = boom
 			up := &fakeUpdater{errs: map[int]error{2261: tc.upErr}}
 			if err := stopsale.New(st, up, discard()).RunOnce(context.Background()); err == nil {

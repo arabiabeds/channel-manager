@@ -1,6 +1,7 @@
 // Package admin is the operations team's web interface: a JSON API under
 // /api/ and the built single-page app (package web) on every other GET path.
-// It is mostly read-only. The only writes are switching a hotel on or off,
+// It is mostly read-only. The only writes are switching a hotel on or off
+// (switching off can also close its sale in Juniper, switching on reopens it),
 // retrying a reservation and resolving an incident. One password from the
 // environment signs a browser in; sessions live in memory. Every POST must
 // carry X-CM-Request: 1, which a cross-site form cannot send.
@@ -10,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -27,7 +29,7 @@ type Store interface {
 	AdminOverview(ctx context.Context) (store.AdminOverview, error)
 	AdminHotels(ctx context.Context) ([]store.AdminHotel, error)
 	AdminHotel(ctx context.Context, id int64) (store.AdminHotelDetail, error)
-	SetHotelEnabled(ctx context.Context, id int64, enabled bool) error
+	SetHotelEnabled(ctx context.Context, id int64, enabled, closeSale bool) error
 	AdminReservations(ctx context.Context, f store.ReservationFilter) ([]store.AdminReservation, bool, error)
 	AdminReservation(ctx context.Context, bookingCode string, seq int) (store.AdminReservation, error)
 	RetryReservation(ctx context.Context, bookingCode string, seq int) error
@@ -193,26 +195,73 @@ func (a *api) hotel(w http.ResponseWriter, r *http.Request) {
 	}{h, res, inc})
 }
 
+// exactObject reads one JSON object and nothing after it, and returns the raw
+// text of each field's value. A repeated field name is an error.
+func exactObject(r io.Reader) (map[string]string, error) {
+	dec := json.NewDecoder(r)
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return nil, errors.New("not a JSON object")
+	}
+	fields := map[string]string{}
+	for dec.More() {
+		t, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		name, _ := t.(string)
+		var v json.RawMessage
+		if err := dec.Decode(&v); err != nil {
+			return nil, err
+		}
+		if _, dup := fields[name]; dup {
+			return nil, errors.New("repeated field")
+		}
+		fields[name] = string(v)
+	}
+	if _, err := dec.Token(); err != nil {
+		return nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, errors.New("data after the object")
+	}
+	return fields, nil
+}
+
 func (a *api) setEnabled(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
-	var body struct {
-		Enabled *bool `json:"enabled"`
-	}
-	if !readJSON(w, r, &body) {
+	// Exactly {"enabled":true} or {"enabled":false,"close_sale":<bool>}: the
+	// fields are read one by one, because encoding/json would accept other
+	// spellings of a name, a repeated name and data after the object.
+	fields, err := exactObject(http.MaxBytesReader(w, r.Body, maxPostedBody))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "validation", "the request body is not valid JSON")
 		return
 	}
-	if body.Enabled == nil {
-		writeError(w, http.StatusBadRequest, "validation", "enabled is required")
+	enabled, closeSale := fields["enabled"], fields["close_sale"]
+	delete(fields, "enabled")
+	delete(fields, "close_sale")
+	switch {
+	case len(fields) > 0:
+		writeError(w, http.StatusBadRequest, "validation", "the request body has an unknown field")
+		return
+	case enabled != "true" && enabled != "false":
+		writeError(w, http.StatusBadRequest, "validation", "enabled is required and must be true or false")
+		return
+	case enabled == "true" && closeSale != "":
+		writeError(w, http.StatusBadRequest, "validation", "close_sale is only allowed when switching off")
+		return
+	case enabled == "false" && closeSale != "true" && closeSale != "false":
+		writeError(w, http.StatusBadRequest, "validation", "close_sale is required when switching off and must be true or false")
 		return
 	}
-	if err := a.st.SetHotelEnabled(r.Context(), id, *body.Enabled); err != nil {
+	if err := a.st.SetHotelEnabled(r.Context(), id, enabled == "true", closeSale == "true"); err != nil {
 		a.storeError(w, "set hotel enabled", err)
 		return
 	}
-	a.log.Info("admin switched hotel", "hotel_id", id, "enabled", *body.Enabled, "remote", clientHost(r))
+	a.log.Info("admin switched hotel", "hotel_id", id, "enabled", enabled == "true", "close_sale", closeSale == "true", "remote", clientHost(r))
 	a.hotel(w, r)
 }
 
@@ -409,7 +458,7 @@ func (a *api) stopSaleDays(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, map[string]any{
 		"hotel_id": h.ID, "hotel_name": h.Name, "from": from.Format(time.DateOnly), "to": to.Format(time.DateOnly),
-		"rooms": rooms, "days": cells, "stop_sale_writes": a.info.StopSaleWrites,
+		"rooms": rooms, "days": cells, "sale_closed": h.SaleClosed, "stop_sale_writes": a.info.StopSaleWrites,
 	})
 }
 

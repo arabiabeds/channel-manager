@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/api";
 import type { CodeMap, HotelDetail } from "../api/types";
+import { useInfo } from "../auth/AuthContext";
 import { Dialog } from "../components/Dialog";
 import { IncidentTable } from "../components/IncidentTable";
 import { ReservationTable } from "../components/ReservationTable";
@@ -10,7 +11,7 @@ import { EmptyState, ErrorState, Loading, errorMessage } from "../components/sta
 import { Button, Chip, Facts, Mono, PageHeader, Panel, Switch, Time } from "../components/ui";
 import { formatCount } from "../lib/format";
 import { useT } from "../lib/i18n";
-import { HotelChip } from "../lib/status";
+import { HotelChip, SaleClosedChip } from "../lib/status";
 
 function settingValue(v: unknown): string {
   return typeof v === "string" ? v : JSON.stringify(v);
@@ -44,16 +45,20 @@ function MapTable({ title, rows, targetLabel, sourceLabel, emptyText }: {
 function SwitchDialog({ hotel, open, onClose }: { hotel: HotelDetail; open: boolean; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
+  const info = useInfo();
   const turningOn = !hotel.enabled;
+  // Every opening starts with the closure ticked; the state is put back whenever the dialog ends.
+  const [closeSale, setCloseSale] = useState(true);
+  const finish = () => { setCloseSale(true); onClose(); };
   const m = useMutation({
-    mutationFn: () => api.setHotelEnabled(hotel.id, turningOn),
+    mutationFn: () => api.setHotelEnabled(hotel.id, turningOn ? { enabled: true } : { enabled: false, close_sale: closeSale }),
     onSuccess: (h) => {
       qc.setQueryData(["hotel", String(hotel.id)], h);
       void qc.invalidateQueries();
-      onClose();
+      finish();
     },
   });
-  const close = () => { m.reset(); onClose(); };
+  const close = () => { m.reset(); finish(); };
   return (
     <Dialog open={open} onClose={close} dismissible={!m.isPending}
       title={t(turningOn ? "hotel.onTitle" : "hotel.offTitle", { name: hotel.name })}
@@ -71,8 +76,23 @@ function SwitchDialog({ hotel, open, onClose }: { hotel: HotelDetail; open: bool
             <p className="note note--warn"><strong>{t("hotel.onLive")}</strong></p>
             <p>{hotel.waiting > 0 ? t("hotel.onText", { count: hotel.waiting }) : t("hotel.onTextNone")}</p>
             {!hotel.credentials_present && <p className="text-warn">{t("hotel.onNoCredentials")}</p>}
+            {hotel.sale_closed && <p>{t("hotel.onReopenSale")}</p>}
           </>
-        ) : <p>{t("hotel.offText")}</p>}
+        ) : (
+          <>
+            <p>{t("hotel.offText")}</p>
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={closeSale} disabled={m.isPending} onChange={(e) => setCloseSale(e.target.checked)} />
+              <span className="font-medium">{t("hotel.closeSale")}</span>
+            </label>
+            {closeSale ? (
+              <>
+                <p>{hotel.rooms.length > 0 ? t("hotel.closeSaleRooms", { count: hotel.rooms.length }) : t("hotel.closeSaleNoRooms")}</p>
+                {!info.stop_sale_writes && <p className="text-warn">{t("hotel.closeSaleWritesOff")}</p>}
+              </>
+            ) : <p className="note note--warn">{t("hotel.keepSaleOpen")}</p>}
+          </>
+        )}
         {m.isError && <p role="alert" className="note note--bad">{errorMessage(m.error)}</p>}
       </div>
     </Dialog>
@@ -93,13 +113,21 @@ export function HotelDetailPage() {
     <>
       <p className="mb-2"><Link className="link" to="/hotels">{t("hotel.back")}</Link></p>
       <PageHeader title={h.name}
-        description={<span className="inline-flex flex-wrap items-center gap-2"><HotelChip enabled={h.enabled} />
+        description={<span className="inline-flex flex-wrap items-center gap-2"><HotelChip enabled={h.enabled} />{h.sale_closed && <SaleClosedChip />}
           <span>{t(h.enabled ? "hotel.onMeans" : "hotel.offMeans")}</span></span>}
         actions={<Switch label={t("hotel.relaySwitch")} checked={h.enabled} onChange={() => setSwitching(true)} />} />
 
       <div className="grid gap-6">
         {!h.credentials_present && (
           <p className="note note--warn">{t("hotel.noCredentialsNote")}</p>
+        )}
+        {h.sale_closed && (
+          <p className="note note--warn">
+            {t("hotel.saleClosedNote")} <Link className="link" to={`/stop-sale/${h.id}`}>{t("hotel.stopSaleLink")}</Link>
+          </p>
+        )}
+        {!h.enabled && !h.sale_closed && h.rooms.length > 0 && (
+          <p className="note note--bad">{t("hotel.relayOffSaleOpen")}</p>
         )}
         <div className="grid gap-6 xl:grid-cols-2">
           <Panel title={t("hotel.identity")}>

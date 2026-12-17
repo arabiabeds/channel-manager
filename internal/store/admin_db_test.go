@@ -586,26 +586,26 @@ func TestAdminSetHotelEnabled(t *testing.T) {
 		}
 		return e
 	}
-	if err := st.SetHotelEnabled(ctx, bare, true); !errors.Is(err, store.ErrNoCredentials) {
+	if err := st.SetHotelEnabled(ctx, bare, true, false); !errors.Is(err, store.ErrNoCredentials) {
 		t.Errorf("enable without credentials: %v; want ErrNoCredentials", err)
 	}
 	if enabled(bare) {
 		t.Error("hotel without credentials enabled")
 	}
-	if err := st.SetHotelEnabled(ctx, bare, false); err != nil {
+	if err := st.SetHotelEnabled(ctx, bare, false, false); err != nil {
 		t.Errorf("disable hotel without credentials: %v", err)
 	}
-	if err := st.SetHotelEnabled(ctx, ready, true); err != nil || !enabled(ready) {
+	if err := st.SetHotelEnabled(ctx, ready, true, false); err != nil || !enabled(ready) {
 		t.Fatalf("enable: %v, enabled=%v", err, enabled(ready))
 	}
-	if err := st.SetHotelEnabled(ctx, ready, true); err != nil || !enabled(ready) {
+	if err := st.SetHotelEnabled(ctx, ready, true, false); err != nil || !enabled(ready) {
 		t.Errorf("enable twice: %v", err)
 	}
-	if err := st.SetHotelEnabled(ctx, ready, false); err != nil || enabled(ready) {
+	if err := st.SetHotelEnabled(ctx, ready, false, false); err != nil || enabled(ready) {
 		t.Errorf("disable: %v, enabled=%v", err, enabled(ready))
 	}
 	for _, v := range []bool{true, false} {
-		if err := st.SetHotelEnabled(ctx, 999999, v); !errors.Is(err, store.ErrNotFound) {
+		if err := st.SetHotelEnabled(ctx, 999999, v, false); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("unknown hotel %v: %v; want ErrNotFound", v, err)
 		}
 	}
@@ -614,7 +614,7 @@ func TestAdminSetHotelEnabled(t *testing.T) {
 	if isDue(t, st, "R-1") {
 		t.Error("room of disabled hotel due")
 	}
-	if err := st.SetHotelEnabled(ctx, ready, true); err != nil {
+	if err := st.SetHotelEnabled(ctx, ready, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if !isDue(t, st, "R-1") {

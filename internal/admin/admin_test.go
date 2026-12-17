@@ -81,9 +81,9 @@ func (f *fakeStore) AdminHotel(_ context.Context, id int64) (store.AdminHotelDet
 	h.ID = id
 	return h, f.rec("AdminHotel")
 }
-func (f *fakeStore) SetHotelEnabled(_ context.Context, id int64, enabled bool) error {
+func (f *fakeStore) SetHotelEnabled(_ context.Context, id int64, enabled, closeSale bool) error {
 	f.mu.Lock()
-	f.enabledArgs = []any{id, enabled}
+	f.enabledArgs = []any{id, enabled, closeSale}
 	f.mu.Unlock()
 	return f.rec("SetHotelEnabled")
 }
@@ -749,8 +749,17 @@ func TestSetEnabledBody(t *testing.T) {
 		status int
 		want   []any
 	}{
-		{`{"enabled":true}`, 200, []any{int64(7), true}},
-		{`{"enabled":false}`, 200, []any{int64(7), false}},
+		{`{"enabled":true}`, 200, []any{int64(7), true, false}},
+		// The switch-off must say whether to close the sale (spec 3).
+		{`{"enabled":false,"close_sale":true}`, 200, []any{int64(7), false, true}},
+		{`{"enabled":false,"close_sale":false}`, 200, []any{int64(7), false, false}},
+		{`{"enabled":false}`, 400, nil},
+		{`{"enabled":true,"close_sale":true}`, 400, nil},
+		{`{"enabled":true,"close_sale":false}`, 400, nil},
+		{`{"close_sale":true}`, 400, nil},
+		{`{"close_sale":false}`, 400, nil},
+		{`{"enabled":false,"close_sale":"true"}`, 400, nil},
+		{`{"enabled":false,"close_sale":1}`, 400, nil},
 		{`{}`, 400, nil},
 		{`{"enabled":null}`, 400, nil},
 		{`{"enabled":"true"}`, 400, nil},
@@ -777,7 +786,7 @@ func TestSetEnabledBody(t *testing.T) {
 				}
 				return
 			}
-			if got := e.st.enabledArgs; got[0] != tc.want[0] || got[1] != tc.want[1] {
+			if got := e.st.enabledArgs; got[0] != tc.want[0] || got[1] != tc.want[1] || got[2] != tc.want[2] {
 				t.Fatalf("SetHotelEnabled%v; want %v", got, tc.want)
 			}
 		})
